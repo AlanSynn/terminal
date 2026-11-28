@@ -185,7 +185,7 @@ run_chezmoi() {
   init_args=(--source "$ROOT_DIR" --promptChoice "$choices" --promptDefaults)
   init_args+=(--promptString "Workspace root=$WB_WORKSPACE_ROOT")
   chezmoi init "${init_args[@]}"
-  backup_before_apply
+  backup_before_apply || { error "backup failed; nothing was applied"; return 1; }
   chezmoi_args=(apply --source "$ROOT_DIR")
   if [[ "$ASSUME_YES" == "1" ]]; then
     chezmoi_args+=(--force)
@@ -196,14 +196,14 @@ run_chezmoi() {
 # Copy every existing file chezmoi is about to change into a private tarball first, so a
 # first run on a machine with its own dotfiles (or --force) can always be undone.
 backup_before_apply() {
-  local list dest n
-  list="$(chezmoi status --source "$ROOT_DIR" --exclude scripts,externals 2>/dev/null \
-    | awk 'substr($0,2,1)=="M" {print substr($0,4)}' \
-    | while IFS= read -r p; do [[ -f "$HOME/$p" || -L "$HOME/$p" ]] && printf '%s\n' "$p"; done || true)"
+  local status list dest n
+  status="$(chezmoi status --source "$ROOT_DIR" --exclude scripts,externals)" || return 1
+  list="$(printf '%s\n' "$status" | awk 'substr($0,2,1)=="M" {print substr($0,4)}' \
+    | while IFS= read -r p; do if [[ -f "$HOME/$p" || -L "$HOME/$p" ]]; then printf '%s\n' "$p"; fi; done)"
   [[ -n "$list" ]] || { info "no existing files will change; nothing to back up"; return 0; }
   dest="$HOME/.local/state/workstation-bootstrap/backups/$(date -u +%Y%m%dT%H%M%SZ)-pre-apply"
   (umask 077; mkdir -p "$dest")
-  printf '%s\n' "$list" | (cd "$HOME" && tar -cf "$dest/home.tar" -T -)
+  printf '%s\n' "$list" | (cd "$HOME" && tar -cf "$dest/home.tar" -T -) || return 1
   chmod 600 "$dest/home.tar"
   n="$(printf '%s\n' "$list" | wc -l | tr -d ' ')"
   success "backed up $n file(s) chezmoi will change: ${dest/#$HOME/~}/home.tar (restore: tar -xf it in ~)"
