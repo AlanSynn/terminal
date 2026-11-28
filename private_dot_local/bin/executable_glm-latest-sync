@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""Pin pi and opencode to the latest GLM model.
+
+Finds the newest plain GLM (and the newest -flash variant) in pi's zai model
+catalog, then rewrites:
+
+  - ~/.pi/agent/settings.json          defaultModel
+  - ~/.pi/agent/agents/*.md            frontmatter `model: zai/...` lines
+  - ~/.config/opencode/opencode.json   top-level `model`, plus a synthesized
+                                       provider entry only when the models.dev
+                                       catalog does not list the model yet
+
+State and logs live in ~/.local/state/glm-latest/. Safe to re-run; writes are
+atomic and no-ops leave files untouched. Run by LaunchAgent
+(local.glm-latest-sync) at login and daily, or manually.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from datetime import datetime
+
+HOME = os.path.expanduser("~")
+STATE_DIR = os.path.join(HOME, ".local/state/glm-latest")
+LOG_PATH = os.path.join(STATE_DIR, "sync.log")
+MODEL_PATH = os.path.join(STATE_DIR, "model")
+LOCK_PATH = os.path.join(STATE_DIR, "lock")
+LOCK_STALE_SECONDS = 900
+
+PI_SETTINGS = os.path.join(HOME, ".pi/agent/settings.json")
+PI_MODELS_STORE = os.path.join(HOME, ".pi/agent/models-store.json")
+AGENTS_DIR = os.path.join(HOME, ".pi/agent/agents")
+OPENCODE_CONFIG = os.path.join(HOME, ".config/opencode/opencode.json")
+
+MODELS_DEV_URL = "https://models.dev/api.json"
+OPENCODE_PROVIDER = "zai-coding-plan"
+PLAIN_RE = re.compile(r"^glm-(\d+(?:\.\d+)*)$")
+FLASH_RE = re.compile(r"^glm-(\d+(?:\.\d+)*)-flash$")
+
+_log_lines = []
+
+
+def log(msg):
+    line = "%s %s" % (datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), msg)
+    _log_lines.append(line)
+    print(line)
+
+
+def flush_log():
+    try:
+        os.makedirs(STATE_DIR, exist_ok=True)
+        rotate = os.path.getsize(LOG_PATH) > 256 * 1024 if os.path.exists(LOG_PATH) else False
+        if rotate:
+            os.replace(LOG_PATH, LOG_PATH + ".1")
+        with open(LOG_PATH, "a") as fh:
+            fh.write("\n".join(_log_lines) + "\n")
+    except OSError as exc:
+        print("glm-latest-sync: cannot write log: %s" % exc, file=sys.stderr)
+
+
+def acquire_lock():
+    os.makedirs(STATE_DIR, exist_ok=True)
+    try:
+        fd = os.open(LOCK_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        try:
+            if os.path.getmtime(LOCK_PATH) < os.path.getmtime(STATE_DIR) - LOCK_STALE_SECONDS:
+                os.remove(LOCK_PATH)
+                log("removed stale lock")
+                return acquire_lock()
+        except OSError:
+            pass
+        log("another run holds the lock; exiting")
+        return None
+    os.write(fd, str(os.getpid()).encode())
+    os.close(fd)
+    return True
+
+
+def release_lock():
+    try:
+        os.remove(LOCK_PATH)
+    except OSError:
+        pass
+
+
+def atomic_write_text(path, text):
+    d = os.path.dirname(path)
+    mode = None
+    try:
+        mode = os.stat(path).st_mode & 0o777
+    except OSError:
+        pass
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".glm-latest-")
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def atomic_write_json(path, obj):
+    atomic_write_text(path, json.dumps(obj, indent=2, ensure_ascii=False) + "\n")
+
+
+def find_pi_binary():
+    found = shutil.which("pi")
+    if found:
+        return found
+    for cand in (os.path.join(HOME, ".pi/agent/bin/pi"), os.path.join(HOME, ".local/bin/pi")):
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def subprocess_env():
+    """launchd runs with a minimal PATH; pi needs node on it."""
+    extra = [
+        os.path.join(HOME, ".bun/bin"),
+        os.path.join(HOME, ".local/bin"),
+        "/opt/homebrew/bin",
+        "/usr/local/bin",
+    ]
+    path = os.environ.get("PATH", "")
+    parts = [p for p in extra if os.path.exists(p)] + [p for p in path.split(":") if p]
+    env = dict(os.environ)
+    env["PATH"] = ":".join(dict.fromkeys(parts))
+    return env
+
+
+def refresh_pi_catalog():
+    pi = find_pi_binary()
+    if not pi:
+        log("pi binary not found; skipping catalog refresh")
+        return
+    try:
+        res = subprocess.run([pi, "update", "--models"], capture_output=True, text=True, timeout=180, env=subprocess_env())
+        if res.returncode == 0:
+            log("pi model catalog refreshed")
+        else:
+            log("pi update --models failed (rc=%d): %s" % (res.returncode, (res.stderr or "").strip()[:200]))
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        log("pi update --models error: %s" % exc)
+
+
+def read_zai_catalog():
+    with open(PI_MODELS_STORE) as fh:
+        store = json.load(fh)
+    models = (store.get("zai") or {}).get("models") or []
+    return {m.get("id"): m for m in models if m.get("id")}
+
+
+def pick_latest(catalog):
+    def ver(item):
+        return tuple(int(p) for p in item[0].split("."))
+
+    plain = [(m.group(1), mid) for mid in catalog for m in [PLAIN_RE.match(mid)] if m]
+    flash = [(m.group(1), mid) for mid in catalog for m in [FLASH_RE.match(mid)] if m]
+    plain.sort(key=ver)
+    flash.sort(key=ver)
+    return (plain[-1][1] if plain else None, flash[-1][1] if flash else None)
+
+
+def fetch_modelsdev_provider():
+    try:
+        req = urllib.request.Request(MODELS_DEV_URL, headers={"User-Agent": "glm-latest-sync/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = json.load(resp)
+        return data.get(OPENCODE_PROVIDER) or {}
+    except Exception as exc:  # network/parse errors are non-fatal here
+        log("models.dev fetch failed: %s" % exc)
+        return None
+
+
+def update_pi_settings(latest):
+    with open(PI_SETTINGS) as fh:
+        cfg = json.load(fh)
+    if cfg.get("defaultModel") == latest:
+        log("pi settings defaultModel already %s" % latest)
+        return False
+    cfg["defaultModel"] = latest
+    atomic_write_json(PI_SETTINGS, cfg)
+    log("pi settings defaultModel -> %s" % latest)
+    return True
+
+
+def update_agent_files(latest, latest_flash):
+    changed = []
+    if not os.path.isdir(AGENTS_DIR):
+        log("no agents dir; skipping")
+        return changed
+    fm_model = re.compile(r"(model:[ \t]*zai/)(glm-\S+)")
+    for name in sorted(os.listdir(AGENTS_DIR)):
+        if not name.endswith(".md"):
+            continue
+        path = os.path.join(AGENTS_DIR, name)
+        try:
+            with open(path) as fh:
+                text = fh.read()
+        except OSError:
+            continue
+        split = text.split("---", 2)
+        if len(split) < 3 or split[0].strip():
+            continue  # no frontmatter
+        front, body = split[1], split[2]
+
+        def new_ref(ref):
+            if ref.endswith("-flash"):
+                return latest_flash or ref
+            if PLAIN_RE.match(ref):
+                return latest
+            return ref  # -flashx/-turbo/other variants stay pinned
+
+        def repl(m):
+            return m.group(1) + new_ref(m.group(2))
+
+        new_front = fm_model.sub(repl, front)
+        if new_front != front:
+            new_text = "---%s---%s" % (new_front, body)
+            m = fm_model.search(new_front)
+            atomic_write_text(path, new_text)
+            log("agent %s model -> %s" % (name, m.group(2)))
+            changed.append(path)
+    if not changed:
+        log("agent files already up to date")
+    return changed
+
+
+def opencode_entry(latest, catalog):
+    cat = catalog.get(latest) or {}
+    return {
+        "name": cat.get("name") or "GLM-" + latest[len("glm-"):],
+        "family": "glm",
+        "releaseDate": datetime.now().strftime("%Y-%m-%d"),
+        "limit": {
+            "context": cat.get("contextWindow") or 1000000,
+            "output": cat.get("maxTokens") or 131072,
+        },
+        "cost": {"input": 0, "output": 0, "cache": {"read": 0, "write": 0}},
+    }
+
+
+def update_opencode(latest, modelsdev):
+    with open(OPENCODE_CONFIG) as fh:
+        cfg = json.load(fh)
+    changed = []
+
+    want_model = "%s/%s" % (OPENCODE_PROVIDER, latest)
+    if cfg.get("model") != want_model:
+        cfg["model"] = want_model
+        changed.append("model=%s" % want_model)
+
+    providers = cfg.setdefault("providers", {})
+    entry = providers.get(OPENCODE_PROVIDER)
+    models = (entry or {}).get("models") or {}
+    dev_has = modelsdev is not None and latest in (modelsdev.get("models") or {})
+
+    if dev_has:
+        # Live catalog already serves the model; drop the local override so
+        # opencode tracks models.dev metadata on its own.
+        if models:
+            entry["models"] = {}
+            if set(entry) == {"models"}:
+                providers.pop(OPENCODE_PROVIDER, None)
+                if not providers:
+                    cfg.pop("providers", None)
+            changed.append("dropped local model override (models.dev has %s)" % latest)
+    else:
+        synth = opencode_entry(latest, CATALOG)
+        if models.get(latest) != synth:
+            entry = entry or {}
+            entry["models"] = {latest: synth}
+            providers[OPENCODE_PROVIDER] = entry
+            changed.append("synthesized provider entry for %s" % latest)
+
+    if changed:
+        atomic_write_json(OPENCODE_CONFIG, cfg)
+        for c in changed:
+            log("opencode: %s" % c)
+    else:
+        log("opencode already on %s" % latest)
+    return changed
+
+
+def main():
+    if not acquire_lock():
+        flush_log()
+        return 0
+    try:
+        refresh_pi_catalog()
+        global CATALOG
+        CATALOG = read_zai_catalog()
+        latest, latest_flash = pick_latest(CATALOG)
+        if not latest:
+            log("no plain zai GLM model found in catalog; aborting")
+            return 1
+        log("latest=%s flash=%s" % (latest, latest_flash or "-"))
+
+        update_pi_settings(latest)
+        update_agent_files(latest, latest_flash)
+        update_opencode(latest, fetch_modelsdev_provider())
+
+        atomic_write_text(MODEL_PATH, latest + "\n")
+        return 0
+    finally:
+        release_lock()
+        flush_log()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

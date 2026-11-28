@@ -1,0 +1,47 @@
+{{- if eq .chezmoi.os "darwin" -}}
+#!/usr/bin/env bash
+# macOS LaunchAgent for ~/.local/bin/glm-latest-sync (keeps pi/opencode on the newest GLM).
+# Written by a script instead of a managed file so chezmoi never manages ~/Library itself.
+set -euo pipefail
+[[ -x "$HOME/.local/bin/glm-latest-sync" ]] || exit 0
+label=local.glm-latest-sync
+plist="$HOME/Library/LaunchAgents/$label.plist"
+mkdir -p "$HOME/Library/LaunchAgents" "$HOME/.local/state/glm-latest"
+tmp="$(mktemp)"
+cat > "$tmp" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.glm-latest-sync</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{ .chezmoi.homeDir }}/.local/bin/glm-latest-sync</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>9</integer>
+        <key>Minute</key>
+        <integer>41</integer>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>{{ .chezmoi.homeDir }}/.local/state/glm-latest/launchd.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{ .chezmoi.homeDir }}/.local/state/glm-latest/launchd.log</string>
+</dict>
+</plist>
+PLIST
+if ! cmp -s "$tmp" "$plist" 2>/dev/null; then
+  mv "$tmp" "$plist"
+  launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true
+  launchctl bootstrap "gui/$(id -u)" "$plist" || echo "warn: launchctl bootstrap $label failed" >&2
+else
+  rm -f "$tmp"
+  launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1 \
+    || launchctl bootstrap "gui/$(id -u)" "$plist" || echo "warn: launchctl bootstrap $label failed" >&2
+fi
+{{- end }}

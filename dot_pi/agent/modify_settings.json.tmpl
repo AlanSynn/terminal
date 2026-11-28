@@ -1,0 +1,10 @@
+#!/bin/sh
+{{- /* ~/.pi/agent/settings.json is rewritten by pi (changelog fields) and glm-latest-sync
+       (defaultModel). Fill-only merge; see scripts/agents/merge_json.py. */}}
+{{- $spec := dict "defaults" .agents.pi.defaults "trailing_newline" false }}
+WB_MERGE_SPEC=$(cat <<'WB_SPEC_EOF'
+{{ $spec | toJson }}
+WB_SPEC_EOF
+)
+export WB_MERGE_SPEC
+exec python3 "{{ .chezmoi.sourceDir }}/scripts/agents/merge_json.py"

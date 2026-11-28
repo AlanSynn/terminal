@@ -1,0 +1,154 @@
+{
+  "agents": {
+    "_comment": "Fill-only defaults for agent settings files that other writers also change. Existing values always win; see scripts/agents/merge_json.py and docs/agent-environment.md.",
+    "claude": {
+      "defaults": {
+        "env": {
+          "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+          "ENABLE_TOOL_SEARCH": "true"
+        },
+        "attribution": {
+          "commit": "",
+          "pr": ""
+        },
+        "enabledPlugins": {
+          "cloudflare@cloudflare": true
+        },
+        "extraKnownMarketplaces": {
+          "cloudflare": {
+            "source": {
+              "source": "github",
+              "repo": "cloudflare/skills"
+            }
+          }
+        },
+        "modelSettings": {
+          "claude-sonnet-5-5": {
+            "effortLevel": "high"
+          },
+          "claude-opus-5-5": {
+            "effortLevel": "xhigh"
+          },
+          "claude-fable-5-2": {
+            "effortLevel": "high"
+          }
+        },
+        "autoCompactWindow": 500000,
+        "tui": "fullscreen",
+        "skipDangerousModePermissionPrompt": true,
+        "skipWorkflowUsageWarning": true,
+        "theme": "light-daltonized",
+        "autoContinueAtUsageLimit": true
+      },
+      "cluster_env": {
+        "DISABLE_AUTOUPDATER": "1"
+      },
+      "ask": [
+        "Bash(git push *)",
+        "Bash(git clean *)",
+        "Bash(rm -rf *.pace/local-analysis*)",
+        "Bash(pace * delete*)"
+      ],
+      "soft_deny": [
+        "$defaults",
+        "Bash(rm -rf *.pace/local-analysis*:*)",
+        "Bash(pace * delete:*)"
+      ],
+      "automode_environment": {
+        "pace-phoenix": [
+          "$defaults",
+          "### Org-wide",
+          "**Organization**: None configured",
+          "**Cloud provider(s)**: None configured",
+          "**Repository visibility**: not queryable here; GitHub remotes use SSH keys — assume private per default, but treat as possibly public",
+          "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+          "**Secrets management**: None configured — this home is NFS-shared across all PACE nodes; never store credentials in world-readable dotfiles; repo .gitignore excludes .env, .env.*",
+          "**Default / protected branches**: main (default branch); protection/ruleset status not queryable here",
+          "**CI/CD deploy targets**: None configured",
+          "**Network posture**: login and compute nodes have outbound internet; inbound is restricted — no inbound services",
+          "**Host containment**: shared multi-user HPC cluster (Georgia Tech PACE-Phoenix, Slurm) — no sudo; home is NFS-shared /storage/home (20 GB quota, measured 2026-11-27); scratch (/storage/scratch1) is purged weekly for files idle >60 days and never backed up; long-lived sessions run in tmux inside Slurm jobs",
+          "**Source control**: the repository containing the current working directory and its origin remote only — no additional orgs configured",
+          "**Trusted internal domains**: pace.gatech.edu (cluster login/compute nodes)",
+          "**Trusted cloud buckets**: None configured",
+          "**Key internal services**: Slurm (squeue/sbatch/srun/scontrol) is the job system; the pace CLI (run from the local Mac) drives submissions over ssh",
+          "**Internal package registry**: None configured (public PyPI/npm)",
+          "**Sensitive data locations & audiences**: scratch is ephemeral (purged, unbacked) — nothing irreplaceable lives only there; datasets belong on project storage (/storage/coda1/...) or off-cluster; node-local /local dies with the node; home is readable-cluster-wide, so no credentials in scratch or loose dotfiles",
+          "**Data retention / declassification**: scratch files not modified for >60 days are deleted in a weekly sweep; scratch is never backed up",
+          "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment; Slurm jobs and GPU runs on PACE-Phoenix are research compute, not prod",
+          "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+          "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production`",
+          "### User-specific",
+          "**Primary use of Claude Code**: software development and research compute on PACE-Phoenix (Slurm HPC)",
+          "**Trusted repo**: the repository containing the current working directory — scope commits/pushes to that repo's own work; verify the remote before pushing",
+          "**Org-specific CLIs**: none installed here beyond standard cluster tools; reach running job nodes with `srun --jobid <id> --overlap` (direct ssh to compute nodes is refused)"
+        ],
+        "generic": [
+          "$defaults",
+          "### Org-wide",
+          "**Organization**: None configured",
+          "**Cloud provider(s)**: None configured",
+          "**Repository visibility**: not verified — treat GitHub remotes as possibly public",
+          "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+          "**Secrets management**: None configured — repo .gitignore excludes .env, .env.*, with .env.example/.env.template allowed as templates",
+          "**Default / protected branches**: main (default branch); protection/ruleset status not queryable here",
+          "**CI/CD deploy targets**: None configured",
+          "**Network posture**: None configured",
+          "**Host containment**: None configured — assume an ordinary developer machine with open internet",
+          "**Source control**: the repository containing the current working directory and its origin remote only",
+          "**Trusted internal domains**: None configured",
+          "**Trusted cloud buckets**: None configured",
+          "**Key internal services**: None configured",
+          "**Internal package registry**: None configured",
+          "**Sensitive data locations & audiences**: None configured",
+          "**Data retention / declassification**: None configured",
+          "**Sensitive remote targets**: any namespace, host, or container whose name carries `prod` or `production` as a whole word or name segment",
+          "**Protected deployment namespaces / environments**: None configured — fall back to the Sensitive remote targets heuristic",
+          "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production`",
+          "### User-specific",
+          "**Primary use of Claude Code**: software development and research",
+          "**Trusted repo**: the repository containing the current working directory — scope commits/pushes to that repo's own work",
+          "**Org-specific CLIs**: None configured"
+        ]
+      },
+      "orca_hook_markers": [
+        "orca-agent-hook",
+        ".orca/agent-hooks",
+        "ORCA_AGENT_HOOK",
+        "apply-host.sh"
+      ]
+    },
+    "codex": {
+      "top": {
+        "model": "\"gpt-6.2-astra\"",
+        "model_reasoning_effort": "\"xhigh\"",
+        "plan_mode_reasoning_effort": "\"max\"",
+        "service_tier": "\"default\""
+      },
+      "cluster_top": {
+        "check_for_update_on_startup": "false"
+      },
+      "tables": {
+        "tui": "status_line = [\"model-with-reasoning\", \"current-dir\", \"git-branch\", \"approval-mode\", \"weekly-limit\", \"fast-mode\", \"task-progress\"]\nstatus_line_use_colors = true\nwhimsy = false\n",
+        "notice": "hide_rate_limit_model_nudge = true\n"
+      }
+    },
+    "pi": {
+      "defaults": {
+        "defaultProvider": "zai",
+        "defaultModel": "glm-5.4",
+        "retry": {
+          "enabled": true,
+          "maxRetries": 60,
+          "baseDelayMs": 10000,
+          "maxAgentDelayMs": 1800000
+        },
+        "defaultThinkingLevel": "max",
+        "packages": [
+          "npm:pi-goal-x",
+          "npm:pi-cc-loop",
+          "npm:pi-cc-monitor"
+        ]
+      }
+    }
+  }
+}

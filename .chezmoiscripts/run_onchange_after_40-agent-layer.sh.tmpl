@@ -1,0 +1,17 @@
+{{- $hc := includeTemplate "hostclass" . | trim -}}
+{{- $ws := (index . "workspace_root") | default (joinPath .chezmoi.homeDir "Workspace") -}}
+#!/usr/bin/env bash
+# Re-runs when any input below changes. Run `just agents` to reconcile by hand, e.g. after
+# logging in to GitHub on a fresh machine. WB_SKIP_AGENT_LAYER=1 skips it.
+# coresearch HEAD: {{ if stat (joinPath $ws "coresearch/.git") }}{{ output "git" "-C" (joinPath $ws "coresearch") "rev-parse" "HEAD" | trim }}{{ else }}missing{{ end }}
+{{- $priv := includeTemplate "private-data" . | fromJson }}
+{{- range $r := (get $priv "repos" | default list) }}
+{{- $d := joinPath $ws (get $r "dir") }}
+# private repo {{ get $r "dir" }} HEAD: {{ if stat (joinPath $d ".git") }}{{ output "git" "-C" $d "rev-parse" "HEAD" | trim }}{{ else }}missing{{ end }}
+{{- end }}
+# private layer:   {{ includeTemplate "private-data" . | sha256sum }}
+# skills.json:     {{ include "private_dot_config/coresearch/skills.json.tmpl" | sha256sum }}
+set -uo pipefail
+[[ "${WB_SKIP_AGENT_LAYER:-0}" == "1" ]] && exit 0
+WB_HOSTCLASS={{ $hc | quote }} WB_WORKSPACE_ROOT={{ $ws | quote }} \
+  "{{ .chezmoi.sourceDir }}/scripts/agent-layer.sh"

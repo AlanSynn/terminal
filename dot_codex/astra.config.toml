@@ -1,0 +1,3 @@
+# Profile for research design, subtle debugging and long unattended work: codex --profile astra
+# Effort follows config.toml unless set here.
+model = "gpt-6.2-astra"

@@ -1,0 +1,46 @@
+{
+  "mcpServers": {
+    "zai-mcp-server": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@z_ai/mcp-server@latest"
+      ],
+      "env": {
+        "Z_AI_API_KEY": "${Z_AI_API_KEY}",
+        "Z_AI_MODE": "ZAI"
+      },
+      "timeout": 180,
+      "exposure": "direct",
+      "description": "Z.AI vision tools: image analysis, video understanding, screenshot OCR, UI-to-code, diagram reading"
+    },
+    "web-search-prime": {
+      "type": "http",
+      "url": "https://api.z.ai/api/mcp/web_search_prime/mcp",
+      "headers": {
+        "Authorization": "Bearer ${Z_AI_API_KEY}"
+      },
+      "exposure": "direct",
+      "description": "Z.AI web search: real-time web information retrieval"
+    },
+    "web-reader": {
+      "type": "http",
+      "url": "https://api.z.ai/api/mcp/web_reader/mcp",
+      "headers": {
+        "Authorization": "Bearer ${Z_AI_API_KEY}"
+      },
+      "exposure": "direct",
+      "description": "Z.AI web reader: fetch and extract webpage content, title, links and metadata"
+    },
+    "zread": {
+      "type": "http",
+      "url": "https://api.z.ai/api/mcp/zread/mcp",
+      "headers": {
+        "Authorization": "Bearer ${Z_AI_API_KEY}"
+      },
+      "exposure": "direct",
+      "description": "Z.AI zread: GitHub repository documentation search, repo structure and file reading"
+    }
+  }
+}

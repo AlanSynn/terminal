@@ -1,0 +1,20 @@
+{{- $hc := includeTemplate "hostclass" . | trim -}}
+{{- $ws := (index . "workspace_root") | default (joinPath .chezmoi.homeDir "Workspace") -}}
+{{- $priv := includeTemplate "private-data" . | fromJson -}}
+{{- /* Skills kept outside coresearch, linked into every agent host by `coresearch host install`.
+       They come from private repos listed in the private layer; on clusters a repo's skills
+       are listed only when that repo is cloned there. Without the private layer: {}. */ -}}
+{{- $skills := dict -}}
+{{- range $r := (get $priv "repos" | default list) -}}
+{{-   $dir := joinPath $ws (get $r "dir") -}}
+{{-   if or (ne $hc "cluster") (stat $dir) -}}
+{{-     range $name, $rel := (get $r "skills" | default dict) -}}
+{{-       $p := joinPath $dir $rel -}}
+{{-       if hasPrefix (printf "%s/" $.chezmoi.homeDir) $p -}}
+{{-         $p = printf "~/%s" (trimPrefix (printf "%s/" $.chezmoi.homeDir) $p) -}}
+{{-       end -}}
+{{-       $_ := set $skills $name $p -}}
+{{-     end -}}
+{{-   end -}}
+{{- end -}}
+{{ $skills | toPrettyJson | trim }}

@@ -1,0 +1,17 @@
+#!/bin/sh
+{{- /* ~/.codex/config.toml is rewritten by Codex (project trust, hook hashes, notices) and the
+       desktop app. Fill-only: missing top-level keys and missing tables are added, existing
+       lines are never edited. See scripts/agents/merge_toml.py. */}}
+{{- $hc := includeTemplate "hostclass" . | trim }}
+{{- $x := .agents.codex }}
+{{- $top := deepCopy $x.top }}
+{{- if eq $hc "cluster" }}
+{{-   $top = merge $top $x.cluster_top }}
+{{- end }}
+{{- $spec := dict "top" $top "tables" $x.tables }}
+WB_MERGE_SPEC=$(cat <<'WB_SPEC_EOF'
+{{ $spec | toJson }}
+WB_SPEC_EOF
+)
+export WB_MERGE_SPEC
+exec python3 "{{ .chezmoi.sourceDir }}/scripts/agents/merge_toml.py"

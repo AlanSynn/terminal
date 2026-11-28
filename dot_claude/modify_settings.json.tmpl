@@ -1,0 +1,41 @@
+#!/bin/sh
+{{- /* ~/.claude/settings.json is shared with Claude Code itself (/config, /effort), coresearch
+       (ask rules, effort) and Orca (hooks on the Mac). Fill-only merge: see
+       scripts/agents/merge_json.py and .chezmoidata/agents.json. */}}
+{{- $hc := includeTemplate "hostclass" . | trim }}
+{{- $site := includeTemplate "site" . | trim }}
+{{- $c := .agents.claude }}
+{{- $defaults := deepCopy $c.defaults }}
+{{- if eq $hc "cluster" }}
+{{-   $_ := set $defaults "env" (merge (deepCopy $c.defaults.env) $c.cluster_env) }}
+{{- end }}
+{{- $statusCmd := joinPath .chezmoi.homeDir ".claude/statusline.py" }}
+{{- $_ := set $defaults "statusLine" (dict "type" "command" "command" $statusCmd "refreshInterval" 5) }}
+{{- /* autoMode trust text: the private layer's text for this host (personal hosts, storage and
+       projects), else the public one. A host that got the public text before the private
+       layer arrived is upgraded once (replace_if); any other existing text is left alone. */}}
+{{- $envKey := "laptop" }}
+{{- if eq $hc "cluster" }}
+{{-   $envKey = ternary "pace-phoenix" "generic" (eq $site "pace-phoenix") }}
+{{- end }}
+{{- $publicText := (index $c.automode_environment $envKey) | default (index $c.automode_environment "generic") }}
+{{- $envText := $publicText }}
+{{- $replaceIf := dict }}
+{{- $privEnv := dig "claude" "automode_environment" dict (includeTemplate "private-data" . | fromJson) }}
+{{- if hasKey $privEnv $envKey }}
+{{-   $envText = index $privEnv $envKey }}
+{{-   $_ := set $replaceIf "autoMode.environment" (dict "from" (list $publicText) "to" $envText) }}
+{{- end }}
+{{- $_ := set $defaults "autoMode" (dict "soft_deny" $c.soft_deny "environment" $envText) }}
+{{- $spec := dict "defaults" $defaults "union" (dict "permissions.ask" $c.ask) "fix_command" (dict "statusLine.command" $statusCmd) "replace_if" $replaceIf }}
+{{- if not (index .hostclasses $hc).orca }}
+{{- /* No Orca here: drop Orca-injected hooks and the old apply-host.sh self-heal hook
+       that came along with a copied settings.json. */}}
+{{-   $_ := set $spec "strip_hooks" $c.orca_hook_markers }}
+{{- end }}
+WB_MERGE_SPEC=$(cat <<'WB_SPEC_EOF'
+{{ $spec | toJson }}
+WB_SPEC_EOF
+)
+export WB_MERGE_SPEC
+exec python3 "{{ .chezmoi.sourceDir }}/scripts/agents/merge_json.py"

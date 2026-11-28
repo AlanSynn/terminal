@@ -1,0 +1,4 @@
+# Profile for open-ended research with several independent questions: codex --profile ultra
+# At ultra effort the model also decides on its own when to bring in subagents.
+model = "gpt-6.2-astra"
+model_reasoning_effort = "ultra"
