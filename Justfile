@@ -111,6 +111,14 @@ agent-clis:
     scripts/install-agent-clis.sh
 
 # Secrets file status: names, modes, plaintext leftovers (never values)
+# from-scratch acceptance: the one-liner twice in a rootless Rocky 9 container (Docker, network)
+cluster-e2e:
+    test/cluster-e2e.sh
+
+# set up or update a cluster account in one go: push secrets + private data, run the installer there
+cluster HOST:
+    scripts/cluster-setup.sh {{HOST}}
+
 # private layer (AlanSynn/terminal-private): clone or fast-forward with GitHub auth
 private:
     scripts/private-layer.sh pull

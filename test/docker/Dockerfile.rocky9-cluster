@@ -1,0 +1,10 @@
+# A rootless cluster account in the style of PACE-Phoenix (RHEL 9 family): bash login shell,
+# system git/tmux/vim/python3, no sudo, no Homebrew, a stub `sbatch` so detection says cluster.
+FROM rockylinux:9
+RUN dnf -y install git tmux vim-enhanced python3 which findutils procps-ng tar gzip unzip \
+      diffutils hostname file ncurses \
+    && dnf clean all \
+    && printf '#!/bin/sh\necho "sbatch stub"\n' > /usr/local/bin/sbatch && chmod +x /usr/local/bin/sbatch \
+    && useradd -m -s /bin/bash researcher
+USER researcher
+WORKDIR /home/researcher
