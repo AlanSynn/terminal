@@ -1,0 +1,10 @@
+# Orca plugins to install on every laptop: <plugin> <catalog>. Refreshed by `just capture`
+# (bundled and disabled plugins are left out). Plugins that run code need a one-time
+# approval in Orca; setup prints the command.
+momokun7.3d-viewer community
+shakedm100.latex-preview community
+stablyai.orca-github-light-theme official
+stablyai.orca-image-markup official
+stablyai.orca-latex official
+stablyai.orca-minimal-icons official
+stablyai.orca-spreadsheet official
