@@ -1,6 +1,7 @@
 # Environment architecture: any laptop, any cluster
 
-Status: phase 1 implemented in the working tree on 2026-11-27 (not yet applied to the source Mac, not committed).
+Status: implemented and pushed on 2026-11-27; verified in clean homes, on copies of the source Mac's home and, for
+clusters, in a rootless Rocky 9 container. Not yet applied to the source Mac itself or to PACE.
 This page records the design, the review that shaped it, and what is still open.
 
 ## Goal
@@ -32,6 +33,7 @@ A workspace survey classified every directory under `~/Workspace` (see "Workspac
 | Area | Decision | Rejected alternative |
 | --- | --- | --- |
 | Host model | `hostclass` = `laptop-mac` / `laptop-ubuntu` / `cluster`, plus `site` = `generic` / `pace-phoenix` for clusters. Detected (`.chezmoitemplates/hostclass`), confirmed once by `chezmoi init` (`promptChoiceOnce`), saved with `sourceDir` in `~/.config/chezmoi/chezmoi.toml`. Per-class behaviour lives in `.chezmoidata/hostclasses.yaml`. | Detection only (an Ubuntu lab box looks like a laptop); prompting only (error-prone). |
+| One-line setup | `get.sh` (Homebrew-style `bash -c "$(curl ...)"`) clones or fast-forwards the repo and opens `install.sh`, whose first screen sets up everything for the detected machine with one Enter: packages (full tier on a Mac), agent CLIs, 1Password unlock (guided once), private layer, secrets, dotfiles with a pre-apply backup, agent layer, and a closing list of what only a person can do. Clusters: `just cluster HOST` from a laptop pushes secrets and private data and runs the same installer there without questions. `test/cluster-e2e.sh` runs the one-liner twice in a rootless Rocky 9 container. | Preview-first default (the user wants one pasted line to apply everything; preview stays one key away and is still the default without a terminal). |
 | Installer | First menu question is Host class (detected default) instead of the unused Profile. `laptop-ubuntu` requires a positively identified Ubuntu before apt/Linuxbrew run. | Keeping Profile as a fifth question. |
 | Clusters | No sudo, no Homebrew. `scripts/install-userland.sh` installs pinned, sha256-checked chezmoi, starship and uv into `~/.local/bin` from `packages/userland-linux.txt`. System tmux, vim, git, bash. | Linuxbrew in a quota-limited NFS home; mise/pixi for everything (extra layer on the prompt path). |
 | Shells | `~/.config/shell/env.sh` (POSIX, silent, idempotent PATH via move-to-front) is sourced by zsh (`.zshenv`, `.zprofile`, `.zshrc`) and cluster bash (`.bashrc`). `interactive.sh` holds shared aliases and `ccv`. `local.sh` / `local-interactive.sh` are unmanaged. Clusters stay on bash; everything above the interactive guard is silent (scp, rsync, `ssh host cmd`, Slurm). | Installer-appended lines kept via `modify_` (hides drift). |

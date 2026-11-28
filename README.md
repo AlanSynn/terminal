@@ -8,13 +8,42 @@ Alan의 개발 환경(터미널, dotfile, AI 에이전트 설정)을 **새 랩�
 
 ## 가장 빠른 시작
 
-새 컴퓨터(macOS, Ubuntu, 클러스터 계정)에서 한 줄:
+새 컴퓨터(macOS, Ubuntu, 클러스터 계정)에서 이 한 줄을 붙여 넣고, 첫 화면에서 **Enter** 한 번:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/AlanSynn/terminal/main/get.sh)"
 ```
 
-`get.sh`는 이 공개 repo를 `~/Workspace/terminal`(클러스터는 `~/terminal`)에 받고 `./install.sh` 메뉴를 엽니다. 기본 동작은 미리보기입니다. 실행할 커밋 SHA를 먼저 출력하고, `WB_REF=<태그>`로 버전을, `WB_DIR`로 위치를 바꿀 수 있습니다. 이미 받아 둔 checkout에서는:
+```text
+workstation-bootstrap
+---------------------
+This machine:  laptop-mac (darwin arm64)
+Will set up:   Homebrew packages, GUI and App Store apps, VS Code extensions, macOS defaults
+               agent CLIs (claude, codex, opencode, pi), 1Password unlock, private layer, secrets,
+               dotfiles (zsh/bash, tmux, vim, git, ssh), coresearch agent layer
+Safety:        files that would change are backed up first; nothing secret is printed
+
+  Enter  set up everything
+  p      preview only (no changes)
+  c      customize (host class, tier, audit, action)
+  q      quit
+```
+
+Enter를 누르면 끝까지 진행합니다. 사람이 해야 하는 일은 중간에 화면이 알려 줍니다:
+
+- macOS 비밀번호 (Homebrew 설치), Ubuntu sudo 비밀번호
+- **1Password**: 앱 로그인과, 처음 한 번 Settings → Developer의 *Integrate with 1Password CLI*, *Use the SSH agent* 켜기. 그러면 GitHub 키(1Password SSH agent), 비공개 계층, API 키가 자동으로 들어옵니다. 1Password를 건너뛰면 `gh` 브라우저 로그인을 제안합니다.
+- 마지막 요약에 남은 일(에이전트 CLI 로그인 등)이 나옵니다.
+
+**클러스터**는 랩탑에서 한 줄이 더 편합니다. 비밀값과 비공개 데이터를 밀어 넣고, 클러스터에서 같은 설치를 질문 없이 실행합니다:
+
+```bash
+just cluster my-cluster     # my-cluster = ssh 별칭; 다시 실행하면 업데이트
+```
+
+클러스터에서 직접 한 줄을 실행해도 됩니다. 그때는 공개 부분만 설치되고, 마지막 요약이 랩탑에서 `just cluster`를 실행하라고 알려 줍니다.
+
+같은 한 줄을 다시 실행하면 checkout을 fast-forward하고 안전하게 다시 적용합니다. 적용 전에는 바뀔 파일을 `~/.local/state/workstation-bootstrap/backups/<시각>-pre-apply/home.tar`(0600)에 백업합니다. 이미 받아 둔 checkout에서는:
 
 ```bash
 ./install.sh
@@ -24,19 +53,17 @@ just
 
 `install.sh`의 원칙:
 
-- 설치 선택지는 커맨드라인 파라미터가 아니라 **번호 선택 메뉴(드롭다운 같은 TTY 인터페이스)**로 고릅니다.
-- Enter를 누르면 안전한 기본값으로 진행합니다.
-- 기본 action은 **preview/dry-run**입니다.
-- preview가 성공하면 TTY에서 같은 선택값으로 바로 apply를 이어갈지 물어봅니다.
-- 실행마다 `run id`, `Planned flow`, `[FLOW 1/3]` 같은 단계 표시가 나와서 어디까지 왔는지 추적할 수 있습니다.
-- 실제 적용은 메뉴에서 `apply`를 고른 뒤 `APPLY`를 직접 입력해야 합니다.
-- 자동화/CI/디버깅이 필요할 때만 하위 엔진인 `bootstrap.sh`를 직접 호출합니다.
+- 첫 화면은 **Enter 한 번 = 전체 설정**, `p` = 미리보기, `c` = 세부 선택, `q` = 종료입니다.
+- 설치 선택지는 커맨드라인 파라미터가 아니라 TTY 화면에서 고릅니다. `WB_INSTALL_*` 환경변수로 미리 정하면 화면 없이 진행합니다 (`just cluster`가 이렇게 씁니다).
+- 터미널이 없으면(파이프, CI) 기본 동작은 **미리보기**이고, 실제 적용은 `WB_INSTALL_ASSUME_YES=1`이 있을 때만 합니다.
+- `c`로 들어간 세부 메뉴에서 apply를 고르면 `APPLY`를 직접 입력해야 합니다.
+- 실행마다 `run id`, `Planned flow`, `[FLOW 1/3]` 같은 단계 표시가 나옵니다.
 - `just`만 실행해도 같은 `install.sh` 인터페이스가 열립니다. recipe 목록은 `just list`로 봅니다.
 
-메뉴 흐름:
+세부 메뉴(`c`) 흐름:
 
 1. **Host class** — `laptop-mac`, `laptop-ubuntu`, `cluster` (자동 감지값이 기본)
-2. **Install tier** — `minimal`, `cli`, `full`, `ci`
+2. **Install tier** — `minimal`, `cli`, `full`, `ci` (기본: Mac은 `full`, 나머지는 `cli`)
 3. **Preflight audit** — `standard`, `full`, `none`
 4. **Action** — `preview`, `apply`, `plan only`, `quit`
 
@@ -204,19 +231,19 @@ just op-github-key          # GitHub SSH 키를 1Password 안에 생성(한 번)
 just op-store-secrets       # 비밀값(~/.config/secrets/env, 이전 단계면 ~/.zshenv)을 1Password Personal 볼트 항목으로 저장하고 op:// 참조를 비공개 계층에 기록
 ```
 
-새 랩탑 순서: 한 줄 설치 → 1Password 앱 로그인(위 두 설정) → `just op-github-key` (공개 키 파일만 씀) → `just private` → `just secrets-pull` → `chezmoi apply`.
+새 랩탑에서는 한 줄 설치가 이 순서(1Password → GitHub 키 → 비공개 계층 → 비밀값 → dotfile)를 자동으로 진행합니다. 위 명령은 나중에 따로 다시 할 때 씁니다.
 
 ## 클러스터 계정
 
 ```bash
-# 1) 랩탑에서: 비밀값과 비공개 계층(data.json)을 클러스터로 (선택)
-just secrets-push my-cluster
-just private-push my-cluster
-# 2) 클러스터에서: 한 줄 설치 (Host class = cluster)
+# 랩탑에서 한 줄: 비밀값 + 비공개 데이터 push → 클러스터에서 설치 실행 (질문 없음, 다시 실행하면 업데이트)
+just cluster my-cluster
+
+# 또는 클러스터에서 직접 (공개 부분만; 비공개 부분은 위 명령으로)
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/AlanSynn/terminal/main/get.sh)"
 ```
 
-클러스터에는 GitHub 자격 증명을 두지 않습니다. 이 repo는 공개라 인증 없이 받고, 비공개 부분은 랩탑에서 밀어 넣습니다.
+`just cluster`는 먼저 `ssh -o BatchMode=yes`로 접속을 확인합니다. VPN이나 2FA가 필요한 사이트는 한 번 `ssh my-cluster`로 로그인해 공유 연결(ControlMaster)을 열어 두고 실행하세요. 클러스터에는 GitHub 자격 증명을 두지 않습니다. 이 repo는 공개라 인증 없이 받고, 비공개 부분은 랩탑에서 밀어 넣습니다.
 
 클러스터 경로는 sudo와 Homebrew를 쓰지 않습니다. 홈 디렉토리 용량 때문에 `~/.local`, `~/.vim`, `~/.pi` 같은 디렉토리가 다른 저장소로 심볼릭 링크돼 있으면, chezmoi는 그 아래를 건드리지 않습니다. chezmoi가 링크를 실제 디렉토리로 바꿔 버리는 것을 막기 위해서입니다.
 
@@ -299,6 +326,8 @@ just agent-clis
 just private
 just private-status
 just public-boundary
+just cluster my-cluster
+just cluster-e2e
 just op-status
 just secrets-status
 just drift

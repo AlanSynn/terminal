@@ -1,6 +1,6 @@
 # Bootstrap Flow
 
-A new machine starts with `get.sh` (`/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/AlanSynn/terminal/main/get.sh)"`), which clones this public repo (installing the Xcode Command Line Tools first on a fresh Mac), prints the commit it runs and hands the terminal to `./install.sh`. The friendly entrypoint is `./install.sh`; it presents an interface-first terminal menu, prints a run id plus planned flow, emits `[FLOW]` progress markers for wrapper phases, and wraps `./bootstrap.sh`, which remains the deterministic engine. The flow is intentionally staged so a fresh machine can start with one command, choose a safe dry-run/plan/apply action in the interface, see what will run, and then graduate to real install tiers. After a successful interactive preview, the wrapper offers to continue into the same apply plan so the human does not need to restart the installer.
+A new machine starts with `get.sh` (`/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/AlanSynn/terminal/main/get.sh)"`), which clones this public repo (installing the Xcode Command Line Tools first on a fresh Mac), prints the commit it runs and hands the terminal to `./install.sh`; rerunning it fast-forwards a clean checkout. The first screen of `./install.sh` sets up everything for the detected machine with one Enter (`p` previews, `c` opens the detailed menu, `q` quits); with `WB_INSTALL_*` preselected or without a terminal it shows no screens (no terminal means preview unless `WB_INSTALL_ASSUME_YES=1`). For clusters, `just cluster HOST` on a laptop pushes the secrets file and the private `data.json` and runs `get.sh` there non-interactively. The friendly entrypoint is `./install.sh`; it presents an interface-first terminal menu, prints a run id plus planned flow, emits `[FLOW]` progress markers for wrapper phases, and wraps `./bootstrap.sh`, which remains the deterministic engine. The flow is intentionally staged so a fresh machine can start with one command, choose a safe dry-run/plan/apply action in the interface, see what will run, and then graduate to real install tiers. After a successful interactive preview, the wrapper offers to continue into the same apply plan so the human does not need to restart the installer.
 
 ## Tiers
 
@@ -34,26 +34,36 @@ requires a positively identified Ubuntu before apt/Linuxbrew run. A cluster also
      are used.
 3. For the `cli` and `full` tiers, `scripts/install-agent-clis.sh` installs missing `claude`, `codex`, `opencode` and
    `pi` through their vendor installers (`packages/agent-clis.txt`). Clusters get pinned versions and self-update off.
-4. Private layer: on laptops `scripts/private-layer.sh pull` clones `AlanSynn/terminal-private` into
+4. 1Password (laptops): `scripts/onepassword.sh unlock` waits, with instructions, until the app is signed in with its
+   CLI integration and SSH agent on (or the person skips), then writes the public half of the 1Password GitHub key
+   and checks GitHub accepts it, registering it once with gh if needed. The rest of the run uses the 1Password agent.
+5. Private layer: on laptops `scripts/private-layer.sh pull` clones `AlanSynn/terminal-private` into
    `~/.config/terminal-private` when GitHub access works (gh login, or an SSH key such as the 1Password agent's) and
-   otherwise warns and continues; clusters only report its status (it is pushed from a laptop).
-5. On laptops, `scripts/secrets.sh migrate` moves plaintext `export *KEY*=` lines out of `~/.zshenv` into
-   `~/.config/secrets/env` (0600) before the managed `.zshenv` replaces it, and swaps the literal key in pi's
-   `mcp.json` for `${Z_AI_API_KEY}`. A preview only lists names.
-6. chezmoi:
+   and otherwise offers a gh browser login on a terminal, then warns and continues; clusters only report its status
+   (it is pushed from a laptop).
+6. On laptops, `scripts/secrets.sh setup` first migrates: it moves plaintext `export *KEY*=` lines out of `~/.zshenv`
+   into `~/.config/secrets/env` (0600) before the managed `.zshenv` replaces it, and swaps the literal key in pi's
+   `mcp.json` for `${Z_AI_API_KEY}`. It then fills the file from 1Password through the private layer's
+   `secrets.refs`, keeping secrets that have no reference. A preview only lists names.
+7. chezmoi:
    - **Preview**: `chezmoi diff` with the selected host class, excluding externals and scripts, piped through
      `scripts/lib/redact.sh` into a 0600 temp file. Output longer than 240 lines is truncated on screen. When
      chezmoi is not installed yet, the preview says so instead of claiming an empty diff.
-   - **Apply**: `chezmoi init --source <repo>` records the host class, site, workspace root and `sourceDir` in
-     `~/.config/chezmoi/chezmoi.toml`, then `chezmoi apply` runs. It fetches pinned externals (oh-my-zsh on zsh
+   - **Apply**: `chezmoi init --source <repo> --promptDefaults` records the host class, site, workspace root
+     (`WB_WORKSPACE_ROOT` overrides it) and `sourceDir` in `~/.config/chezmoi/chezmoi.toml` without asking anything.
+     Every existing file chezmoi is about to change is copied into
+     `~/.local/state/workstation-bootstrap/backups/<UTC time>-pre-apply/home.tar` (0600), then `chezmoi apply` runs
+     (with `--force` when the installer's one-Enter setup or `WB_INSTALL_ASSUME_YES=1` chose it). It fetches pinned externals (oh-my-zsh on zsh
      hosts, Catppuccin tmux and vim, tmux plugins) and runs the agent layer
      (`.chezmoiscripts/run_onchange_after_40-agent-layer.sh.tmpl` → `scripts/agent-layer.sh`: clone coresearch,
      private repos from the private layer on laptops with GitHub access, then `coresearch.py host install`).
 
    The engine reloads the Homebrew/Linuxbrew shell environment after package installation so a newly installed
    `chezmoi` is found in the same run.
-7. OS defaults run only for explicit target/tier branches.
-8. `scripts/verify-new-machine.sh` runs final safety and syntax checks.
+8. OS defaults run only for explicit target/tier branches.
+9. `scripts/verify-new-machine.sh` runs final safety and syntax checks, and a real run ends with
+   `scripts/next-steps.sh`: what is in place and what only a person can do (agent CLI logins, a new terminal; on a
+   cluster without the private layer, `just cluster HOST` from a laptop).
 
 When the menu action is preview/dry-run, the wrapper calls the engine in dry-run mode. Dry-run mode sets `BOOTSTRAP_DRY_RUN=1`; install scripts print the commands they would run rather than mutating the host. The wrapper trace is intentionally screen-only by default: it gives run-level orientation without creating persistent runtime logs in the repo.
 

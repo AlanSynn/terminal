@@ -25,7 +25,8 @@ Latest cleanup pass:
 
 | Surface | Why keep |
 | --- | --- |
-| `get.sh` | One-line entry for a new machine: clone, print the commit, hand over to `install.sh`. |
+| `get.sh` | One-line entry for a new machine: clone or fast-forward, print the commit, hand over to `install.sh`. |
+| `scripts/cluster-setup.sh`, `scripts/next-steps.sh`, `test/cluster-e2e.sh` | `just cluster HOST` (laptop-side one-liner for clusters), the closing "left for you" summary, and the from-scratch container acceptance. |
 | `scripts/private-layer.sh`, `scripts/lib/private.sh`, `scripts/onepassword.sh`, `scripts/verify-public-boundary.sh` | The public/private split: private layer fetch and push, 1Password unlock, boundary check. |
 | `install.sh` | Interface-first entrypoint: one command, numbered menu choices, dry-run default, no normal install flags. |
 | `bootstrap.sh` | Deterministic install engine used by the wrapper and scripts. |

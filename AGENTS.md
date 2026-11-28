@@ -26,8 +26,17 @@ auditable, and reproducible.
 - `get.sh` is the one-line entry for a new machine
   (`/bin/bash -c "$(curl -fsSL .../get.sh)"`): it only clones and hands over to
   `install.sh`. Keep it small and free of install logic.
-- `install.sh` is the friendly interface. Keep it TTY/menu-first, dry-run by
-  default, and free of normal user-facing install flags.
+- `install.sh` is the friendly interface. Its first screen sets up everything
+  for the detected machine with one Enter (decided by the user on 2026-11-27:
+  one pasted line should apply the whole environment); `p` previews, `c` opens
+  the detailed menu, whose real apply still needs `APPLY`. Without a terminal
+  it previews unless `WB_INSTALL_ASSUME_YES=1`. Keep it free of user-facing
+  install flags; `WB_INSTALL_*` variables preselect for automation.
+- A real apply backs up every existing file chezmoi will change
+  (`~/.local/state/workstation-bootstrap/backups/*-pre-apply/home.tar`)
+  before it may use `--force`. Keep that ordering.
+- `just cluster HOST` is the laptop-side one-liner for clusters: push secrets
+  and private `data.json`, then run `get.sh` there non-interactively.
 - `bootstrap.sh` is the deterministic automation engine. Use it for CI,
   tests, and scripted/debug flows.
 - Host classes are `laptop-mac`, `laptop-ubuntu` and `cluster` (see
@@ -161,6 +170,7 @@ test/manifest-consistency.sh        # package/app/extension manifest changes
 test/backup-plan-dry-run.sh         # backup/restore changes
 test/terminal-parity.sh             # terminal dotfile changes on source Mac
 test/render-matrix.sh               # dotfile/agent changes: every host class in an empty HOME
+test/cluster-e2e.sh                 # installer/cluster changes: one-liner twice in a rootless Rocky 9 container
 just public-audit                   # public/private surface changes
 just public-boundary                # anything that might carry personal metadata
 just private-risk-audit             # operational security changes
