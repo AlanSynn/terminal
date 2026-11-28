@@ -6,9 +6,9 @@ overrides it.
 
 ## Mission
 
-Build and maintain Alan's macOS + Ubuntu workstation bootstrap repo so a new
-machine can reproduce the terminal/dotfile/tooling environment with one
-friendly command:
+Build and maintain Alan's workstation bootstrap repo so a new laptop (macOS,
+Ubuntu) or a rootless cluster account can reproduce the terminal, dotfile,
+tooling and AI-agent environment of the source Mac with one friendly command:
 
 ```bash
 ./install.sh
@@ -23,12 +23,23 @@ auditable, and reproducible.
 
 ## Core boundaries
 
+- `get.sh` is the one-line entry for a new machine
+  (`/bin/bash -c "$(curl -fsSL .../get.sh)"`): it only clones and hands over to
+  `install.sh`. Keep it small and free of install logic.
 - `install.sh` is the friendly interface. Keep it TTY/menu-first, dry-run by
   default, and free of normal user-facing install flags.
 - `bootstrap.sh` is the deterministic automation engine. Use it for CI,
   tests, and scripted/debug flows.
-- Linux support means Ubuntu only for now. Do not broaden Fedora/Arch/Nix scope
-  unless the user explicitly asks.
+- Host classes are `laptop-mac`, `laptop-ubuntu` and `cluster` (see
+  `docs/environment-architecture.md`). Linux laptops mean Ubuntu only. Clusters
+  are distribution-agnostic but rootless: never sudo, never Homebrew; pinned,
+  checksum-verified binaries go to `~/.local/bin`. The cluster class was added
+  on 2026-11-27 at the user's explicit request; do not broaden Fedora/Arch/Nix
+  laptop scope unless asked.
+- The current source Mac is the source of truth for dotfiles. Per-host
+  differences live in `.chezmoidata/hostclasses.yaml` and preserve what each
+  host runs today; unifying them is the user's decision.
+- `legacy/` holds retired dotfiles (chezmoi-ignored, nothing deleted).
 - `packages/` is the canonical install manifest surface.
 - `inventories/current-machine/` is observed source-machine evidence. Do not
   treat inventory snapshots as automatic install requirements.
@@ -56,18 +67,29 @@ auditable, and reproducible.
 ## Terminal parity rules
 
 - Treat terminal dotfiles as high-sensitivity behavior:
-  - `dot_zshrc.tmpl`
-  - `dot_zshrc.alan.tmpl`
-  - `dot_zshenv.tmpl`
-  - `dot_shell.alan`
-  - `dot_tmux.conf`
-  - `dot_tmux.conf.local`
-  - `dot_gitconfig`
-  - `dot_gitignore`
+  - `private_dot_config/shell/**` (shared by zsh and cluster bash)
+  - `dot_zshrc.tmpl`, `dot_zprofile.tmpl`, `private_dot_zshenv`
+  - `dot_bashrc.tmpl`, `dot_bash_profile` (clusters; also read by `ssh host cmd`)
+  - `dot_tmux.conf.tmpl`, `dot_vimrc`
+  - `dot_gitconfig.tmpl`
   - `private_dot_ssh/**`
   - `private_dot_gnupg/**`
-- For terminal/dotfile changes, run template/syntax checks and, when on the
-  source machine, `test/terminal-parity.sh`.
+  - agent settings: `dot_claude/**`, `dot_codex/**`, `dot_pi/**`,
+    `private_dot_config/opencode/**`, `private_dot_config/coresearch/**`
+- For terminal/dotfile changes, run template/syntax checks,
+  `test/render-matrix.sh` (clean-home acceptance for every host class) and,
+  when on the source machine, `test/terminal-parity.sh`.
+- Shell files sourced before an interactive guard must stay silent, fast and
+  offline: scp, rsync, `ssh host cmd`, agent tool shells and Slurm jobs pass
+  through them.
+- Never manage files below a directory that may be a symlink on a cluster home
+  (PACE links `~/.local`, `~/.vim`, `~/.pi`, `~/.cache`): chezmoi replaces a
+  symlinked directory with a real one. `.chezmoiignore` skips such directories;
+  put cluster files under `~/.config`.
+- Settings files that other programs also write (`~/.claude/settings.json`,
+  `~/.codex/config.toml`, `~/.pi/agent/settings.json`) are fill-only `modify_`
+  merges that emit the input unchanged when nothing is missing. Do not turn them
+  into whole-file templates.
 - Do not remove shell aliases/functions/settings as "cleanup" without proving
   they are unused or intentionally retired.
 - Keep generated or secret-bearing runtime files out of git.
@@ -78,14 +100,32 @@ auditable, and reproducible.
   password-manager exports.
 - Prefer templates, placeholders, and password-manager references over
   plaintext secret values.
-- Keep SSH host/user/routing metadata in private overlays when possible.
-- Treat this repo as private by default, but keep it resilient against accidental
-  exposure.
+- SSH host/user/routing metadata lives only in the private layer (see above).
+- `AlanSynn/terminal` is PUBLIC by the user's decision (2026-11-27), so a new
+  machine can start with one `curl` line. Its history was rewritten on
+  2026-11-27 to drop the ssh host configs.
+- Personal metadata never enters this repo, not even encrypted: ssh host aliases,
+  users and addresses, allocation or project paths, personal agent trust text,
+  private repo names/URLs and 1Password references live in the private layer,
+  the private repo `AlanSynn/terminal-private` cloned to
+  `~/.config/terminal-private` (`scripts/lib/private.sh`,
+  `scripts/private-layer.sh`). Public templates read it only through
+  `.chezmoitemplates/private-data` or ssh `Include`, and must render with
+  public defaults when it is absent. Clusters receive `data.json` by
+  `just private-push HOST`; do not put GitHub credentials on shared hosts.
+- `just public-boundary` (part of `just verify`) fails when a value from the
+  local private layer, an ssh HostName/User directive or an IPv4 literal shows
+  up in a publishable file. Never weaken it to make a commit pass.
+- Secrets live only in `~/.config/secrets/env` (0600, managed by
+  `scripts/secrets.sh`, never by chezmoi). Tool configs reference them through
+  environment variables (`${Z_AI_API_KEY}`). Previews must go through
+  `scripts/lib/redact.sh`.
 - Before commits that touch secrets, SSH, backup, inventory, or public-readiness
   surfaces, run:
 
 ```bash
 scripts/verify-no-secrets.sh
+just public-boundary
 just private-risk-audit
 just public-audit
 ```
@@ -120,7 +160,9 @@ Additional checks by change type:
 test/manifest-consistency.sh        # package/app/extension manifest changes
 test/backup-plan-dry-run.sh         # backup/restore changes
 test/terminal-parity.sh             # terminal dotfile changes on source Mac
+test/render-matrix.sh               # dotfile/agent changes: every host class in an empty HOME
 just public-audit                   # public/private surface changes
+just public-boundary                # anything that might carry personal metadata
 just private-risk-audit             # operational security changes
 ```
 
@@ -132,6 +174,9 @@ Homebrew bundle state. Report them, but do not hide them.
 
 - Keep `README.md` as the polished front door.
 - Keep `docs/bootstrap-flow.md` as the implementation flow reference.
+- Keep `docs/environment-architecture.md` as the design and decision record for
+  host classes, clusters, secrets and agents, and `docs/agent-environment.md` as
+  the agent file ownership table.
 - Keep `docs/repo-surface-review.md` as the source of truth for retained legacy
   surfaces and cleanup candidates.
 - Treat `masterplan.md` as historical Init v2 planning context, not the daily

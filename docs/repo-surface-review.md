@@ -14,17 +14,27 @@ Latest cleanup pass:
 - Removed `test/verify-no-secrets.sh`, which was only a one-line wrapper around
   `scripts/verify-no-secrets.sh`. The canonical entrypoints are now the script
   itself and `just secret-scan`.
+- 2026-11-27: re-based the dotfiles on the current source Mac. The May 2026 Init
+  dotfiles that neither the Mac nor the PACE account used (`dot_zshrc.tmpl`,
+  `dot_zshrc.alan.tmpl`, `dot_shell.alan`, `dot_zshenv.tmpl`, `dot_tmux.conf`,
+  `dot_tmux.conf.local`, `dot_vimrc`, `dot_fzf.zsh`, `dot_gitignore`, the old
+  opencode and `llm` configs) moved to `legacy/` with per-file evidence in
+  `legacy/README.md`. Nothing was deleted.
 
 ## Keep as first-class surfaces
 
 | Surface | Why keep |
 | --- | --- |
+| `get.sh` | One-line entry for a new machine: clone, print the commit, hand over to `install.sh`. |
+| `scripts/private-layer.sh`, `scripts/lib/private.sh`, `scripts/onepassword.sh`, `scripts/verify-public-boundary.sh` | The public/private split: private layer fetch and push, 1Password unlock, boundary check. |
 | `install.sh` | Interface-first entrypoint: one command, numbered menu choices, dry-run default, no normal install flags. |
 | `bootstrap.sh` | Deterministic install engine used by the wrapper and scripts. |
 | `AGENTS.md` | Repo-local operating contract for future coding agents. |
 | `Justfile` | Discoverable local task index. |
 | `packages/` | Declarative install manifests for Homebrew, MAS, apt, VS Code, npm/bun/uv/cargo. |
 | `.chezmoi*`, `dot_*`, `private_dot_*` | Core terminal parity and dotfile render source. |
+| `.chezmoidata/`, `.chezmoitemplates/` | Host-class data, pins and agent defaults; detection partials. |
+| `scripts/agents/`, `scripts/agent-layer.sh`, `scripts/secrets.sh` | Fill-only settings merges, coresearch agent layer with private repos from the private layer, the one secrets file. |
 | `scripts/install-*`, `scripts/setup-*` | Stage-specific install implementation. |
 | `scripts/verify-*`, audit scripts, `test/` | Safety and regression checks. |
 | `backup/`, `scripts/backup-user-dirs.sh`, `scripts/restore-user-dirs.sh` | External-drive emergency migration flow. |
@@ -36,6 +46,7 @@ Latest cleanup pass:
 | `masterplan.md` | Historical planning record | Useful context from Init v2 design, but too long for daily use. README should point to it only as history. |
 | `scripts/sanitize-import.sh` | Legacy/re-import utility | Useful if importing from old Init again; not part of normal install. |
 | `import-init*` Just recipes | Legacy/re-import utility | Hide below first-run workflow; keep until the new repo has been proven on real machines. |
+| `legacy/` | Retired dotfiles | chezmoi-ignored; kept with evidence so functions worth salvaging can be ported to `~/.config/shell/interactive.sh`. |
 | `docs/nix-phase2.md` | Deferred note | Tiny and harmless; keep as explicit non-goal until Nix is revisited. |
 | `docs/linux-support.md`, `docs/macos-support.md` | Platform reference shards | Small, useful scope boundaries; possible future consolidation. |
 | `docs/public-repo-readiness.md`, `docs/private-repo-security-review.md`, `docs/secrets-policy.md` | Security policy | Important because public/private safety is not obvious from README alone. |
@@ -78,7 +89,7 @@ The polished path is:
 Advanced automation/debugging can still run the lower-level engine:
 
 ```bash
-./bootstrap.sh --dry-run --profile personal --tier cli
+./bootstrap.sh --dry-run --hostclass laptop-mac --tier cli
 just --list
 ```
 
