@@ -145,8 +145,8 @@
   "apps": {
     "orca": {
       "repo": "stablyai/orca",
-      "tag": "v1.4.280",
-      "version": "1.4.280",
+      "tag": "v1.4.281",
+      "version": "1.4.281",
       "assets": {
         "darwin-arm64": "Orca-{version}-arm64-mac.zip",
         "darwin-x86_64": "Orca-{version}-mac.zip",
@@ -160,24 +160,24 @@
         "linux-aarch64": "latest-linux-arm64.yml"
       },
       "digests": {
-        "darwin-arm64": "sha512:a10d17a496f101cca2e45a2884a65926fc35e07e1e8bb2feca072dc5dd93fa7c1462385c1be2c5525938ce3a6a5ad1e15cba5c4a4ef4cef819a99faf8f07f915",
-        "darwin-x86_64": "sha512:d23ca0a051c7dd643ad7aa088fbf72933ae1b7a8e8cf5ad1aee61ba7c6e9a7e0fabaf0bec71c9874fa6dc9a49738c655b40b274cfe5d08b53b155d243feb056c",
-        "linux-x86_64": "sha512:bed24c7d17c776b99462638305a8c1015e18370762b87902f394515a684c54ec4c603d5d3e758df9c448c90b797aaa81ee52e4b9898a06b6496277fee83906b5",
-        "linux-aarch64": "sha512:92e3589bf1ff2382f9f06f350677f9f54822446e4bb2ab57a11786469fbfa1d2b28bdd22927bfa55075d5c7115745860c293f9eb0b85173a681d04418e9282e3"
+        "darwin-arm64": "sha512:ac09d21fa40d0e87b41925cfc0a66d338d06bd705ae99375a77575f91d81cd584d5d7d9fd9284925926b62a9727dff1fa0ab31a743c1be7175ebb381742fcce0",
+        "darwin-x86_64": "sha512:b5d18863cb13cd35ef069be06f273a2e8b416554c6409d7f23c38ad5d62baae859e41fab88b6a8ba596d091ec3ca5c49fcb188d8cda6dc8f8a4a61d52be8f262",
+        "linux-x86_64": "sha512:a3f87218f83de82de9511b146d86def1bc0ae3985d08b865175ee21794a72e92d19a1309db7a1dc28b245aef32461c17796083e9aa6eb1ce7caa4b7ab05a526a",
+        "linux-aarch64": "sha512:b8427ae30c415842236cbc42c71a55869f8e46a982522df31193abe0bbf0ed1793e3e5123c5e68be5a74b51402dd1f9ec98eb8891f8587cc3114bd80877f2272"
       }
     },
     "orca-server": {
       "repo": "stablyai/orca",
-      "tag": "v1.4.280",
-      "version": "1.4.280",
+      "tag": "v1.4.281",
+      "version": "1.4.281",
       "assets": {
         "linux-x86_64": "orca-server-linux-x64.tar.gz",
         "linux-aarch64": "orca-server-linux-arm64.tar.gz"
       },
       "checksums": "orca-server-sha256sums.txt",
       "digests": {
-        "linux-x86_64": "sha256:314512639686b8c9e0c11e764b29df1fbc2b4dea836b3df5c962098fa6d01c55",
-        "linux-aarch64": "sha256:40a6bee6da028ef3da6da7c9024d0562ceca98a8523daa65d64509e3d7956a83"
+        "linux-x86_64": "sha256:5076e46d55d4221e55d2b3eec307be37c1f55a645b6535bb4b2fef378a759620",
+        "linux-aarch64": "sha256:adee5c82e98c3c42b72378ae8cb3acc55a076c3982212f7cd31c9aaaea103d4a"
       }
     }
   },
