@@ -22,7 +22,24 @@ run_brew_bundle() {
     warn "brew unavailable; skipping $file"
     return 0
   fi
-  run_or_echo brew bundle --file "$file"
+  info "checking Homebrew bundle: ${file#$ROOT_DIR/}"
+  if is_dry_run; then
+    printf '[dry-run] '
+    quote_cmd env HOMEBREW_BUNDLE_NO_UPGRADE="${HOMEBREW_BUNDLE_NO_UPGRADE:-1}" brew bundle check --file "$file" --no-upgrade --verbose
+    printf '[dry-run] '
+    quote_cmd env HOMEBREW_BUNDLE_NO_UPGRADE="${HOMEBREW_BUNDLE_NO_UPGRADE:-1}" brew bundle install --file "$file" --no-upgrade --verbose
+    return 0
+  fi
+  if HOMEBREW_BUNDLE_NO_UPGRADE="${HOMEBREW_BUNDLE_NO_UPGRADE:-1}" \
+    brew bundle check --file "$file" --no-upgrade >/dev/null 2>&1; then
+    success "Homebrew bundle already satisfied: ${file#$ROOT_DIR/}"
+    return 0
+  fi
+  warn "installing missing Homebrew bundle entries without upgrading existing packages: ${file#$ROOT_DIR/}"
+  HOMEBREW_BUNDLE_NO_UPGRADE="${HOMEBREW_BUNDLE_NO_UPGRADE:-1}" \
+    brew bundle check --file "$file" --no-upgrade --verbose || true
+  HOMEBREW_BUNDLE_NO_UPGRADE="${HOMEBREW_BUNDLE_NO_UPGRADE:-1}" \
+    brew bundle install --file "$file" --no-upgrade --verbose
 }
 
 install_mas_apps() {

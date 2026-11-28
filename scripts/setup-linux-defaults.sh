@@ -11,7 +11,9 @@ is_linux || { warn "not Linux; skipping Linux defaults"; exit 0; }
 
 info "Applying conservative Linux defaults"
 run_or_echo mkdir -p "$HOME/bin" "$HOME/.local/bin" "$HOME/.config"
-if command -v zsh >/dev/null 2>&1; then
+if [[ "${WB_HOSTCLASS:-}" == "cluster" ]]; then
+  info "cluster host: login shell stays bash (no zsh needed)"
+elif command -v zsh >/dev/null 2>&1; then
   info "zsh present: $(command -v zsh)"
 else
   warn "zsh missing; install native prerequisites first"

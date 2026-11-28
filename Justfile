@@ -46,12 +46,13 @@ curate-inventory:
 inventory: audit curate-inventory
 
 # Verify scripts, manifests, backup plan, installer UX, and secret hygiene
-verify: secret-scan shell-syntax manifest-check backup-smoke private-risk-audit-self-test installer-smoke
+verify: secret-scan public-boundary shell-syntax manifest-check backup-smoke private-risk-audit-self-test installer-smoke render-matrix-offline
     scripts/verify-new-machine.sh --tier ci
 
 # Check shell syntax
 shell-syntax:
     bash -n install.sh bootstrap.sh scripts/*.sh scripts/lib/*.sh test/*.sh
+    python3 -m py_compile scripts/agents/merge_json.py scripts/agents/merge_toml.py
 
 # Run shellcheck if available
 shellcheck:
@@ -73,10 +74,88 @@ import-init:
 chezmoi-data:
     chezmoi data --source .
 
-# Chezmoi diff, non-fatal while repo is under construction
+# Chezmoi diff without large external archive contents, non-fatal while repo is under construction
 chezmoi-diff:
-    chezmoi diff --source . || true
+    chezmoi diff --source . --exclude externals | (. scripts/lib/redact.sh; redact_stream) || true
 
+# Full chezmoi diff including external archives (secret-shaped values redacted)
+chezmoi-diff-full:
+    chezmoi diff --source . | (. scripts/lib/redact.sh; redact_stream) || true
+
+# Apply dotfiles from this repo through chezmoi
+chezmoi-apply:
+    chezmoi apply --source .
+
+# Apply dotfiles and run the chezmoi postinstall verification hook
+chezmoi-apply-verify:
+    CHEZMOI_VERIFY=1 chezmoi apply --source .
+
+# Clean-home acceptance test: render every host class into a temp HOME (downloads externals)
+render-matrix:
+    test/render-matrix.sh
+
+# Same, offline (no externals)
+render-matrix-offline:
+    WB_RENDER_EXTERNALS=0 test/render-matrix.sh
+
+# Reconcile the agent layer (coresearch host install, private repos from the private layer); safe to re-run
+agents:
+    scripts/agent-layer.sh
+
+# Preview the agent layer reconciliation
+agents-dry-run:
+    scripts/agent-layer.sh --dry-run
+
+# Install missing agent CLIs (claude, codex, opencode, pi) with vendor installers
+agent-clis:
+    scripts/install-agent-clis.sh
+
+# Secrets file status: names, modes, plaintext leftovers (never values)
+# private layer (AlanSynn/terminal-private): clone or fast-forward with GitHub auth
+private:
+    scripts/private-layer.sh pull
+
+private-status:
+    scripts/private-layer.sh status
+
+# copy the private layer's data.json to a cluster (no GitHub credential needed there)
+private-push HOST:
+    scripts/private-layer.sh push {{HOST}}
+
+# fail if a value from the local private layer appears in this public repo
+public-boundary:
+    scripts/verify-public-boundary.sh
+
+# 1Password: app integration, SSH agent, GitHub key and secret references (no values)
+op-status:
+    scripts/onepassword.sh status
+
+# create the GitHub SSH key in 1Password (once), write its public half, register it on GitHub
+op-github-key:
+    scripts/onepassword.sh github-key
+
+# copy secrets from ~/.config/secrets/env into 1Password and record op:// references privately
+op-store-secrets:
+    scripts/onepassword.sh store-secrets
+
+secrets-status:
+    scripts/secrets.sh status
+
+# Move plaintext secret exports out of ~/.zshenv and the literal key out of pi mcp.json
+secrets-migrate:
+    scripts/secrets.sh migrate
+
+# Fill ~/.config/secrets/env from 1Password references in ~/.config/secrets/refs
+secrets-pull:
+    scripts/secrets.sh pull
+
+# Copy ~/.config/secrets/env to a cluster account over ssh
+secrets-push HOST:
+    scripts/secrets.sh push '{{HOST}}'
+
+# What chezmoi would change here, without values (status letters only)
+drift:
+    chezmoi status --source . --exclude externals,scripts || true
 
 # Check curated manifests and backup manifest consistency
 manifest-check:

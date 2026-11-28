@@ -1,0 +1,10 @@
+# Rootless single-binary tools for cluster accounts (no sudo, no Homebrew), installed into
+# ~/.local/bin by scripts/install-userland.sh. Versions match the source Mac (2026-11-27);
+# sha256 values come from each project's published release checksums.
+# name      version  arch     url                                                                                                    sha256                                                            member
+chezmoi     2.74.0   x86_64   https://github.com/twpayne/chezmoi/releases/download/v2.74.0/chezmoi_2.74.0_linux_amd64.tar.gz         1b98a567f726f41540414aea4caf912699d53e248b29ccf8369cf553657b2374  chezmoi
+chezmoi     2.74.0   aarch64  https://github.com/twpayne/chezmoi/releases/download/v2.74.0/chezmoi_2.74.0_linux_arm64.tar.gz         bf89495d1aab5e4fa0fc1ba9457837b34ee8dec9b787570f2de3e1c12a5835a5  chezmoi
+starship    1.27.0   x86_64   https://github.com/starship/starship/releases/download/v1.27.0/starship-x86_64-unknown-linux-musl.tar.gz 10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89  starship
+starship    1.27.0   aarch64  https://github.com/starship/starship/releases/download/v1.27.0/starship-aarch64-unknown-linux-musl.tar.gz 341f5cbf24699fa0b27ec88965ad25f862ea09e15d35a543fd6ffdff1d2aa00d starship
+uv          0.13.7   x86_64   https://github.com/astral-sh/uv/releases/download/0.13.7/uv-x86_64-unknown-linux-musl.tar.gz            287491da03f2a785c70fa75b13e1f849918c2f2b5415fe84876b8214eeb792f9  uv-x86_64-unknown-linux-musl/uv
+uv          0.13.7   aarch64  https://github.com/astral-sh/uv/releases/download/0.13.7/uv-aarch64-unknown-linux-musl.tar.gz           2d3ec076a0c4c0e8250bb6418c44080828b544f1a3be0b6e46adf9fb6923de45  uv-aarch64-unknown-linux-musl/uv

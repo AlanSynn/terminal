@@ -17,6 +17,8 @@ if is_macos && command -v sw_vers >/dev/null 2>&1; then
   sw_vers | sed 's/^/[macos] /'
 fi
 
+load_homebrew_env || true
+
 check_cmd() {
   local cmd="$1" required="${2:-optional}"
   if command -v "$cmd" >/dev/null 2>&1; then

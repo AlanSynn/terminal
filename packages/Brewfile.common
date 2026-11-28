@@ -1,4 +1,3 @@
-tap "homebrew/bundle"
 brew "git"
 brew "git-lfs"
 brew "gh"
@@ -26,3 +25,8 @@ brew "python@3.14"
 brew "cmake"
 brew "clang-format"
 brew "shellcheck"
+
+# Required by the managed dotfiles (2026-11 re-base on the current Mac)
+brew "starship"
+brew "bun"
+brew "node"

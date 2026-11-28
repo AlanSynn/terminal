@@ -4,6 +4,10 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/log.sh
 . "$ROOT_DIR/scripts/lib/log.sh"
+# shellcheck source=scripts/lib/os.sh
+. "$ROOT_DIR/scripts/lib/os.sh"
+
+load_homebrew_env || true
 
 TIER="${BOOTSTRAP_TIER:-minimal}"
 while [[ $# -gt 0 ]]; do

@@ -142,3 +142,10 @@ cask "zoom"
 # cask "docker" # omitted: docker-desktop is the canonical Homebrew cask token for Docker Desktop
 # cask "spark" # omitted: spark-app is the canonical Homebrew cask token for Spark shortcut manager
 # cask "texpad" # omitted: current Homebrew cask is unreadable on this machine; keep as manual restore item until cask is fixed
+
+# Required by the managed dotfiles (2026-11 re-base on the current Mac)
+brew "shfmt"
+brew "yt-dlp"
+cask "1password"
+cask "font-noto-sans-mono-cjk-kr"
+cask "antigravity-cli"

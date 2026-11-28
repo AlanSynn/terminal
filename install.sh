@@ -7,7 +7,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/os.sh
 . "$ROOT_DIR/scripts/lib/os.sh"
 
-PROFILE="${WB_INSTALL_PROFILE:-personal}"
+HOSTCLASS="${WB_INSTALL_HOSTCLASS:-$(detect_hostclass)}"
 TIER="${WB_INSTALL_TIER:-cli}"
 AUDIT_LEVEL="${WB_INSTALL_AUDIT:-standard}"
 ACTION="${WB_INSTALL_ACTION:-dry-run}"
@@ -19,17 +19,21 @@ usage() {
 Usage: ./install.sh
 
 Run the installer and choose everything from the terminal interface.
-There are no normal install flags: profile, tier, audit level, and action are
+There are no normal install flags: host class, tier, audit level, and action are
 selected in the menu so a new machine setup starts with one command.
 
 Menu flow:
-  1. Profile        personal / work / minimal / ci
+  1. Host class     laptop-mac / laptop-ubuntu / cluster (detected default)
   2. Install tier   minimal / cli / full / ci
   3. Audit level    standard / full / none
   4. Action         preview / apply / plan only / quit
 
+Clusters are rootless: no sudo and no Homebrew; pinned binaries go to ~/.local/bin.
+
 Safety:
   - The default action is preview only.
+  - After a successful interactive preview, the installer can continue into
+    the same apply plan without restarting.
   - Real apply asks you to type APPLY.
   - Non-interactive real apply is refused unless CI explicitly sets approval.
 
@@ -45,8 +49,8 @@ if [[ $# -gt 0 ]]; then
   esac
 fi
 
-validate_profile() {
-  case "$1" in personal|work|minimal|ci) ;; *) die "unsupported profile: $1" ;; esac
+validate_hostclass() {
+  case "$1" in laptop-mac|laptop-ubuntu|cluster) ;; *) die "unsupported host class: $1" ;; esac
 }
 validate_tier() {
   case "$1" in minimal|cli|full|ci) ;; *) die "unsupported tier: $1" ;; esac
@@ -64,7 +68,10 @@ bool_is_true() {
   case "$1" in 1|true|yes) return 0 ;; *) return 1 ;; esac
 }
 
-is_tty() { [[ -t 0 && -t 1 ]]; }
+# Decide interactivity once, here: inside $(menu_choice ...) stdout is a pipe, so testing
+# -t 1 there always failed and the menu silently fell back to its defaults.
+if [[ -t 0 && -t 1 ]]; then INSTALL_INTERACTIVE=1; else INSTALL_INTERACTIVE=0; fi
+is_tty() { [[ "$INSTALL_INTERACTIVE" == "1" ]]; }
 
 normalize_action() {
   case "$1" in
@@ -84,8 +91,8 @@ audit_summary() {
 
 bootstrap_summary() {
   case "$ACTION" in
-    dry-run) printf 'preview bootstrap for %s/%s\n' "$PROFILE" "$TIER" ;;
-    apply) printf 'real bootstrap apply for %s/%s after confirmation\n' "$PROFILE" "$TIER" ;;
+    dry-run) printf 'preview bootstrap for %s/%s\n' "$HOSTCLASS" "$TIER" ;;
+    apply) printf 'real bootstrap apply for %s/%s after confirmation\n' "$HOSTCLASS" "$TIER" ;;
     plan-only) printf 'not executed; plan only\n' ;;
   esac
 }
@@ -99,7 +106,7 @@ print_flow() {
 Planned flow
 ------------
 run id:   $RUN_ID
-1. selection       complete; profile=$PROFILE tier=$TIER audit=$AUDIT_LEVEL action=$ACTION
+1. selection       complete; hostclass=$HOSTCLASS tier=$TIER audit=$AUDIT_LEVEL action=$ACTION
 2. preflight       $(audit_summary)
 3. bootstrap       $(bootstrap_summary)
 4. finish          final status and next-step signal
@@ -163,12 +170,11 @@ BANNER
     info "non-interactive mode: using WB_INSTALL_* environment/default selections"
   fi
 
-  PROFILE="$(menu_choice 'Profile' "$PROFILE" 'personal' \
-    'personal|personal — normal personal workstation' \
-    'work|work — reserved work profile' \
-    'minimal|minimal — smallest dotfile/profile layer' \
-    'ci|ci — validation/container profile')"
-  validate_profile "$PROFILE"
+  HOSTCLASS="$(menu_choice 'Host class' "$HOSTCLASS" "$(detect_hostclass)" \
+    'laptop-mac|laptop-mac — macOS laptop: Homebrew, zsh, GUI apps in full tier' \
+    'laptop-ubuntu|laptop-ubuntu — Ubuntu laptop: apt + Linuxbrew, zsh' \
+    'cluster|cluster — rootless HPC account: no sudo/brew, bash, pinned ~/.local/bin tools')"
+  validate_hostclass "$HOSTCLASS"
 
   TIER="$(menu_choice 'Install tier' "$TIER" 'cli' \
     'minimal|minimal — native prereqs, brew/linuxbrew, common packages, dotfiles' \
@@ -192,7 +198,7 @@ BANNER
   validate_action "$ACTION"
 }
 
-validate_profile "$PROFILE"
+validate_hostclass "$HOSTCLASS"
 validate_tier "$TIER"
 validate_audit "$AUDIT_LEVEL"
 ACTION="$(normalize_action "$ACTION")"
@@ -207,7 +213,7 @@ if [[ "$ACTION" == "quit" ]]; then
 fi
 
 print_plan() {
-  local bootstrap_args=(--profile "$PROFILE" --tier "$TIER")
+  local bootstrap_args=(--hostclass "$HOSTCLASS" --tier "$TIER")
   [[ "$ACTION" == "dry-run" ]] && bootstrap_args+=(--dry-run)
   if [[ "$ACTION" == "apply" ]] && bool_is_true "$ASSUME_YES"; then
     bootstrap_args+=(--yes)
@@ -219,7 +225,7 @@ Selected plan
 -------------
 repo:     $ROOT_DIR
 os:       $(detect_os) / $(detect_arch)
-profile:  $PROFILE
+host:     $HOSTCLASS
 tier:     $TIER
 audit:    $AUDIT_LEVEL
 action:   $ACTION
@@ -264,9 +270,26 @@ confirm_apply() {
     die "real apply requires interactive APPLY confirmation"
   fi
   local answer
-  printf '\nType APPLY to run a real %s/%s bootstrap: ' "$PROFILE" "$TIER" > /dev/tty
+  printf '\nType APPLY to run a real %s/%s bootstrap: ' "$HOSTCLASS" "$TIER" > /dev/tty
   IFS= read -r answer < /dev/tty || answer=""
   [[ "$answer" == "APPLY" ]] || die "apply cancelled"
+}
+
+offer_apply_after_preview() {
+  [[ "$ACTION" == "dry-run" ]] || return 1
+  is_tty || return 1
+
+  local answer
+  printf '\nPreview finished for hostclass=%s tier=%s. Apply this same plan now? [y/N]: ' "$HOSTCLASS" "$TIER" > /dev/tty
+  IFS= read -r answer < /dev/tty || answer=""
+  case "$answer" in
+    y|Y|yes|YES)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
 }
 
 run_audits() {
@@ -291,12 +314,12 @@ run_audits() {
 }
 
 run_bootstrap() {
-  local bootstrap_args=(--profile "$PROFILE" --tier "$TIER")
+  local bootstrap_args=(--hostclass "$HOSTCLASS" --tier "$TIER")
   [[ "$ACTION" == "dry-run" ]] && bootstrap_args+=(--dry-run)
   if [[ "$ACTION" == "apply" ]] && bool_is_true "$ASSUME_YES"; then
     bootstrap_args+=(--yes)
   fi
-  trace_step "2/3" "bootstrap engine: profile=$PROFILE tier=$TIER action=$ACTION"
+  trace_step "2/3" "bootstrap engine: hostclass=$HOSTCLASS tier=$TIER action=$ACTION"
   "$ROOT_DIR/bootstrap.sh" "${bootstrap_args[@]}"
 }
 
@@ -308,5 +331,11 @@ fi
 confirm_apply
 run_audits
 run_bootstrap
+if offer_apply_after_preview; then
+  ACTION="apply"
+  info "continuing from preview to real apply for hostclass=$HOSTCLASS tier=$TIER"
+  confirm_apply
+  run_bootstrap
+fi
 trace_step "3/3" "installer complete: run id $RUN_ID"
 success "installer complete"

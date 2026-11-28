@@ -7,6 +7,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/os.sh
 . "$ROOT_DIR/scripts/lib/os.sh"
 
+load_homebrew_env || true
+
 TIER="${BOOTSTRAP_TIER:-minimal}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -52,16 +54,17 @@ fi
 if command -v chezmoi >/dev/null 2>&1; then
   (cd "$ROOT_DIR" && chezmoi data --source "$ROOT_DIR" >/dev/null)
   success "chezmoi data renders"
-  diff_log="${TMPDIR:-/tmp}/workstation-bootstrap-chezmoi-diff.$$"
-  (cd "$ROOT_DIR" && chezmoi diff --source "$ROOT_DIR" > "$diff_log")
-  rm -f "$diff_log"
+  # Render check only: the diff can contain values about to be migrated (e.g. a key still
+  # in ~/.zshenv), so it is discarded instead of written to a temp file.
+  (cd "$ROOT_DIR" && chezmoi diff --source "$ROOT_DIR" --exclude externals,scripts > /dev/null)
   success "chezmoi diff renders"
 else
   warn "chezmoi unavailable; skipping template render check"
 fi
 
 if command -v brew >/dev/null 2>&1; then
-  brew bundle check --file "$ROOT_DIR/packages/Brewfile.common" >/dev/null 2>&1 || warn "brew common bundle is not fully installed yet"
+  HOMEBREW_BUNDLE_NO_UPGRADE="${HOMEBREW_BUNDLE_NO_UPGRADE:-1}" \
+    brew bundle check --file "$ROOT_DIR/packages/Brewfile.common" --no-upgrade >/dev/null 2>&1 || warn "brew common bundle is not fully installed yet"
 fi
 
 success "verification complete"

@@ -3,21 +3,25 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROFILE="personal"
+HOSTCLASS=""
 TIER="minimal"
 DRY_RUN=0
 ASSUME_YES=0
 
 usage() {
   cat <<USAGE
-Usage: ./bootstrap.sh [--profile personal|work|minimal|ci] [--tier minimal|cli|full|ci] [--dry-run] [--yes]
+Usage: ./bootstrap.sh [--hostclass laptop-mac|laptop-ubuntu|cluster] [--tier minimal|cli|full|ci]
+                      [--profile personal|work|minimal|ci] [--dry-run] [--yes]
 
-Bootstraps a macOS/Linux workstation from this repository.
+Bootstraps a laptop (macOS, Ubuntu) or a rootless cluster account from this repository.
+The host class is detected when omitted; clusters never use sudo or Homebrew.
 USAGE
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --profile) PROFILE="${2:?missing profile}"; shift 2 ;;
+    --hostclass) HOSTCLASS="${2:?missing host class}"; shift 2 ;;
     --tier) TIER="${2:?missing tier}"; shift 2 ;;
     --dry-run) DRY_RUN=1; shift ;;
     --yes|-y) ASSUME_YES=1; shift ;;
@@ -45,47 +49,165 @@ export BOOTSTRAP_ASSUME_YES="$ASSUME_YES"
 . "$ROOT_DIR/scripts/lib/log.sh"
 # shellcheck source=scripts/lib/os.sh
 . "$ROOT_DIR/scripts/lib/os.sh"
+# shellcheck source=scripts/lib/redact.sh
+. "$ROOT_DIR/scripts/lib/redact.sh"
 
-info "profile=$PROFILE tier=$TIER dry_run=$DRY_RUN os=$(detect_os) arch=$(detect_arch)"
+HOSTCLASS="${HOSTCLASS:-$(detect_hostclass)}"
+case "$HOSTCLASS" in
+  laptop-mac)
+    is_macos || die "host class laptop-mac needs macOS" ;;
+  laptop-ubuntu)
+    # apt/Linuxbrew paths run only on a positively identified Ubuntu.
+    is_linux && [[ "$(linux_id)" == "ubuntu" ]] \
+      || die "host class laptop-ubuntu needs Ubuntu (found: $(detect_os)/$(linux_id 2>/dev/null || true)); use --hostclass cluster for a rootless account" ;;
+  cluster)
+    is_linux || die "host class cluster is for Linux accounts" ;;
+  *) die "unsupported host class: $HOSTCLASS" ;;
+esac
+SITE=""
+[[ "$HOSTCLASS" == "cluster" ]] && SITE="${WB_SITE:-$(detect_site)}"
+export BOOTSTRAP_HOSTCLASS="$HOSTCLASS" WB_HOSTCLASS="$HOSTCLASS"
+
+info "hostclass=$HOSTCLASS${SITE:+ site=$SITE} profile=$PROFILE tier=$TIER dry_run=$DRY_RUN os=$(detect_os) arch=$(detect_arch)"
+
+STEP_INDEX=0
 
 run_step() {
   local name="$1"; shift
-  info "step: $name"
+  local status started elapsed
+  STEP_INDEX=$((STEP_INDEX + 1))
+  started=$SECONDS
+  info "step $STEP_INDEX start: $name"
   if [[ "$DRY_RUN" == "1" ]]; then
     printf '[dry-run-step] '
     printf '%q ' "$@"
     printf '\n'
   fi
+  set +e
   "$@"
+  status=$?
+  set -e
+  elapsed=$((SECONDS - started))
+  if [[ "$status" -eq 0 ]]; then
+    success "step $STEP_INDEX complete: $name (${elapsed}s)"
+  else
+    error "step $STEP_INDEX failed: $name (${elapsed}s, status=$status)"
+  fi
+  return "$status"
+}
+
+refresh_homebrew_env() {
+  if load_homebrew_env; then
+    info "Homebrew environment loaded: $(command -v brew)"
+  else
+    warn "Homebrew environment unavailable in this shell"
+  fi
+}
+
+run_chezmoi() {
+  local data_json diff_file diff_lines max_lines status
+  local -a init_args chezmoi_args
+  data_json="{\"profile\":\"$PROFILE\",\"hostclass\":\"$HOSTCLASS\",\"site\":\"$SITE\"}"
+  refresh_homebrew_env || true
+  if ! command -v chezmoi >/dev/null 2>&1; then
+    if [[ "$DRY_RUN" == "1" ]]; then
+      warn "chezmoi is not installed yet: the dotfile changes were NOT previewed; they are shown after the tools step runs for real"
+    else
+      warn "chezmoi is not installed yet; rerun after base tools install"
+    fi
+    return 0
+  fi
+  if [[ "$DRY_RUN" == "1" ]]; then
+    info "chezmoi dry-run (secret-shaped values redacted; external archive contents excluded; use just chezmoi-diff-full for externals)"
+    diff_file="$(mktemp "${TMPDIR:-/tmp}/workstation-bootstrap-chezmoi-diff.XXXXXX")"
+    chmod 600 "$diff_file"
+    set +e
+    chezmoi diff --source "$ROOT_DIR" --override-data "$data_json" --exclude externals,scripts | redact_stream > "$diff_file"
+    status=${PIPESTATUS[0]}
+    set -e
+    if [[ "$status" -ne 0 ]]; then
+      cat "$diff_file" >&2 || true
+      rm -f "$diff_file"
+      return "$status"
+    fi
+    if [[ ! -s "$diff_file" ]]; then
+      rm -f "$diff_file"
+      success "chezmoi diff is empty"
+      return 0
+    fi
+    diff_lines="$(wc -l < "$diff_file" | tr -d ' ')"
+    info "chezmoi diff has $diff_lines lines"
+    max_lines="${WB_CHEZMOI_DIFF_MAX_LINES:-240}"
+    if [[ "$max_lines" =~ ^[0-9]+$ ]] && (( max_lines > 0 && diff_lines > max_lines )); then
+      sed -n "1,${max_lines}p" "$diff_file"
+      warn "chezmoi diff truncated at $max_lines/$diff_lines lines; redacted full diff saved at $diff_file (mode 600)"
+      warn "run 'just chezmoi-diff' for a full no-external diff or 'just chezmoi-diff-full' to include externals"
+    else
+      cat "$diff_file"
+      rm -f "$diff_file"
+    fi
+    return 0
+  fi
+  # Real apply: remember the host class in ~/.config/chezmoi/chezmoi.toml, then apply.
+  # --promptChoice is keyed by the prompt text in .chezmoi.toml.tmpl.
+  local choices="Host class=$HOSTCLASS"
+  [[ -n "$SITE" ]] && choices="$choices,Cluster site=$SITE"
+  init_args=(--source "$ROOT_DIR" --promptChoice "$choices")
+  if [[ -t 0 ]]; then
+    chezmoi init "${init_args[@]}"
+  else
+    chezmoi init "${init_args[@]}" --promptDefaults
+  fi
+  chezmoi_args=(apply --source "$ROOT_DIR")
+  if [[ "$ASSUME_YES" == "1" ]]; then
+    chezmoi_args+=(--force)
+  fi
+  chezmoi "${chezmoi_args[@]}"
 }
 
 run_step "doctor" "$ROOT_DIR/scripts/doctor.sh"
-run_step "install system packages" "$ROOT_DIR/scripts/install-system-packages.sh" "--tier" "$TIER"
-run_step "install homebrew/linuxbrew" "$ROOT_DIR/scripts/install-homebrew.sh"
-run_step "install package manifests" "$ROOT_DIR/scripts/install-packages.sh" "--tier" "$TIER"
-
-if [[ "$TIER" == "cli" || "$TIER" == "full" || "$TIER" == "ci" ]]; then
-  run_step "install language tools" "$ROOT_DIR/scripts/install-language-tools.sh" "--tier" "$TIER"
-fi
-
-if [[ "$TIER" == "full" ]]; then
-  run_step "install VS Code extensions" "$ROOT_DIR/scripts/install-vscode-extensions.sh"
-fi
-
-if command -v chezmoi >/dev/null 2>&1; then
-  if [[ "$DRY_RUN" == "1" ]]; then
-    info "chezmoi dry-run"
-    chezmoi diff --source "$ROOT_DIR"
-  else
-    chezmoi_args=(apply --source "$ROOT_DIR" --override-data "{\"profile\":\"$PROFILE\"}")
-    if [[ "$ASSUME_YES" == "1" ]]; then
-      chezmoi_args+=(--force)
-    fi
-    chezmoi "${chezmoi_args[@]}"
-  fi
+if [[ "$HOSTCLASS" == "cluster" ]]; then
+  # Rootless: pinned, checksum-verified binaries into ~/.local/bin; no sudo, no Homebrew.
+  run_step "install userland tools" "$ROOT_DIR/scripts/install-userland.sh"
+  case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 else
-  warn "chezmoi is not installed yet; rerun after base tools install"
+  run_step "install system packages" "$ROOT_DIR/scripts/install-system-packages.sh" "--tier" "$TIER"
+  run_step "install homebrew/linuxbrew" "$ROOT_DIR/scripts/install-homebrew.sh"
+  refresh_homebrew_env || true
+  run_step "install package manifests" "$ROOT_DIR/scripts/install-packages.sh" "--tier" "$TIER"
+  refresh_homebrew_env || true
+
+  if [[ "$TIER" == "cli" || "$TIER" == "full" || "$TIER" == "ci" ]]; then
+    run_step "install language tools" "$ROOT_DIR/scripts/install-language-tools.sh" "--tier" "$TIER"
+  fi
+
+  if [[ "$TIER" == "full" ]]; then
+    run_step "install VS Code extensions" "$ROOT_DIR/scripts/install-vscode-extensions.sh"
+  fi
 fi
+
+if [[ "$TIER" == "cli" || "$TIER" == "full" ]]; then
+  run_step "install agent CLIs" "$ROOT_DIR/scripts/install-agent-clis.sh" --hostclass "$HOSTCLASS"
+fi
+
+# Private layer (AlanSynn/terminal-private): fetched with GitHub auth on laptops; clusters get
+# a copy pushed from a laptop (`just private-push HOST`) and hold no GitHub credential for it.
+if [[ "$HOSTCLASS" == "cluster" ]]; then
+  run_step "private layer status" "$ROOT_DIR/scripts/private-layer.sh" status
+else
+  run_step "private layer" "$ROOT_DIR/scripts/private-layer.sh" pull
+fi
+
+# Move plaintext secret exports out of ~/.zshenv before the managed .zshenv replaces it.
+if [[ "$HOSTCLASS" != "cluster" ]]; then
+  if [[ "$DRY_RUN" == "1" ]]; then
+    run_step "secrets migration preview" "$ROOT_DIR/scripts/secrets.sh" migrate --dry-run
+  else
+    run_step "secrets migration" "$ROOT_DIR/scripts/secrets.sh" migrate
+  fi
+fi
+
+run_step "chezmoi dotfiles" run_chezmoi
 
 if is_macos && [[ "$TIER" == "full" ]]; then
   run_step "macOS defaults" "$ROOT_DIR/scripts/setup-macos-defaults.sh"
