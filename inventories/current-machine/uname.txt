@@ -1,3 +1,0 @@
-kernel=Darwin
-kernel_release=25.4.0
-machine=x86_64

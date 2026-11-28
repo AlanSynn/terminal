@@ -1,3 +1,0 @@
-@openai/codex
-@th0rgal/ralph-wiggum
-oh-my-codex

@@ -1,8 +1,0 @@
-arxiv-mcp-server
-docling
-gistory
-jackknife
-llm
-marimo
-paperef
-ruff
