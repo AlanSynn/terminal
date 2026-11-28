@@ -1,0 +1,248 @@
+{
+  "_about": "Pinned versions and digests for everything this repo downloads itself. Edit by hand only to add or remove an entry; move versions forward with `just bump` (scripts/versions.py), then run the tests and commit.",
+  "binaries": {
+    "chezmoi": {
+      "repo": "twpayne/chezmoi",
+      "tag": "v2.74.2",
+      "version": "2.74.2",
+      "assets": {
+        "x86_64": "chezmoi_{version}_linux_amd64.tar.gz",
+        "aarch64": "chezmoi_{version}_linux_arm64.tar.gz"
+      },
+      "checksums": "chezmoi_{version}_checksums.txt",
+      "bins": [
+        "chezmoi"
+      ],
+      "digests": {
+        "x86_64": "sha256:5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb",
+        "aarch64": "sha256:bb1521dd02aff3967d61937213110e79ddd6e181e0856cf51e80dba01fda245f"
+      }
+    },
+    "starship": {
+      "repo": "starship/starship",
+      "tag": "v1.27.0",
+      "version": "1.27.0",
+      "assets": {
+        "x86_64": "starship-x86_64-unknown-linux-musl.tar.gz",
+        "aarch64": "starship-aarch64-unknown-linux-musl.tar.gz"
+      },
+      "checksums": "{asset}.sha256",
+      "bins": [
+        "starship"
+      ],
+      "digests": {
+        "x86_64": "sha256:10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89",
+        "aarch64": "sha256:341f5cbf24699fa0b27ec88965ad25f862ea09e15d35a543fd6ffdff1d2aa00d"
+      }
+    },
+    "uv": {
+      "repo": "astral-sh/uv",
+      "tag": "0.13.10",
+      "version": "0.13.10",
+      "assets": {
+        "x86_64": "uv-x86_64-unknown-linux-musl.tar.gz",
+        "aarch64": "uv-aarch64-unknown-linux-musl.tar.gz"
+      },
+      "checksums": "{asset}.sha256",
+      "bins": [
+        "uv",
+        "uvx"
+      ],
+      "digests": {
+        "x86_64": "sha256:5597970380083a340b7983af05a84824b4db1c62b7059c796935b7fd6dc95fd2",
+        "aarch64": "sha256:68174084fe40b6300361c5b2038066120dc62c92920c22a0f31f6fc74b066b57"
+      }
+    },
+    "micromamba": {
+      "repo": "mamba-org/micromamba-releases",
+      "tag": "2.10.0-0",
+      "version": "2.10.0-0",
+      "assets": {
+        "x86_64": "micromamba-linux-64",
+        "aarch64": "micromamba-linux-aarch64"
+      },
+      "checksums": "{asset}.sha256",
+      "bins": [
+        "micromamba"
+      ],
+      "links": {
+        "mamba": "micromamba"
+      },
+      "digests": {
+        "x86_64": "sha256:701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd",
+        "aarch64": "sha256:3bb56786e21b9b24024f599fe9185b4a59dc3f9f59937a42311ee583adbbb23c"
+      }
+    },
+    "gh": {
+      "repo": "cli/cli",
+      "tag": "v2.106.0",
+      "version": "2.106.0",
+      "assets": {
+        "x86_64": "gh_{version}_linux_amd64.tar.gz",
+        "aarch64": "gh_{version}_linux_arm64.tar.gz"
+      },
+      "checksums": "gh_{version}_checksums.txt",
+      "bins": [
+        "gh"
+      ],
+      "digests": {
+        "x86_64": "sha256:a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033",
+        "aarch64": "sha256:5e8a0c51e1a8345f36bd0b8bb88604b6a5388df16f3ab3e3b9b6d794fa223a67"
+      }
+    },
+    "just": {
+      "repo": "casey/just",
+      "tag": "1.59.0",
+      "version": "1.59.0",
+      "assets": {
+        "x86_64": "just-{version}-x86_64-unknown-linux-musl.tar.gz",
+        "aarch64": "just-{version}-aarch64-unknown-linux-musl.tar.gz"
+      },
+      "checksums": "SHA256SUMS",
+      "bins": [
+        "just"
+      ],
+      "digests": {
+        "x86_64": "sha256:409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e",
+        "aarch64": "sha256:23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d"
+      }
+    },
+    "fzf": {
+      "repo": "junegunn/fzf",
+      "tag": "v0.75.0",
+      "version": "0.75.0",
+      "assets": {
+        "x86_64": "fzf-{version}-linux_amd64.tar.gz",
+        "aarch64": "fzf-{version}-linux_arm64.tar.gz"
+      },
+      "checksums": "fzf_{version}_checksums.txt",
+      "bins": [
+        "fzf"
+      ],
+      "digests": {
+        "x86_64": "sha256:0d6640f83582d991cf429754baad64b07e3a4e439a6019670f4b91da1314141c",
+        "aarch64": "sha256:bd0717badb6a5620387e014bb94209aac4d9eab6ab77b5348eabb0833aeb4d59"
+      }
+    },
+    "ripgrep": {
+      "repo": "BurntSushi/ripgrep",
+      "tag": "16.0.0",
+      "version": "16.0.0",
+      "assets": {
+        "x86_64": "ripgrep-{version}-x86_64-unknown-linux-musl.tar.gz",
+        "aarch64": "ripgrep-{version}-aarch64-unknown-linux-gnu.tar.gz"
+      },
+      "checksums": "{asset}.sha256",
+      "bins": [
+        "rg"
+      ],
+      "digests": {
+        "x86_64": "sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+        "aarch64": "sha256:0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740"
+      }
+    }
+  },
+  "apps": {
+    "orca": {
+      "repo": "stablyai/orca",
+      "tag": "v1.4.280",
+      "version": "1.4.280",
+      "assets": {
+        "darwin-arm64": "Orca-{version}-arm64-mac.zip",
+        "darwin-x86_64": "Orca-{version}-mac.zip",
+        "linux-x86_64": "orca-ide_{version}_amd64.deb",
+        "linux-aarch64": "orca-ide_{version}_arm64.deb"
+      },
+      "checksums": {
+        "darwin-arm64": "latest-mac.yml",
+        "darwin-x86_64": "latest-mac.yml",
+        "linux-x86_64": "latest-linux.yml",
+        "linux-aarch64": "latest-linux-arm64.yml"
+      },
+      "digests": {
+        "darwin-arm64": "sha512:a10d17a496f101cca2e45a2884a65926fc35e07e1e8bb2feca072dc5dd93fa7c1462385c1be2c5525938ce3a6a5ad1e15cba5c4a4ef4cef819a99faf8f07f915",
+        "darwin-x86_64": "sha512:d23ca0a051c7dd643ad7aa088fbf72933ae1b7a8e8cf5ad1aee61ba7c6e9a7e0fabaf0bec71c9874fa6dc9a49738c655b40b274cfe5d08b53b155d243feb056c",
+        "linux-x86_64": "sha512:bed24c7d17c776b99462638305a8c1015e18370762b87902f394515a684c54ec4c603d5d3e758df9c448c90b797aaa81ee52e4b9898a06b6496277fee83906b5",
+        "linux-aarch64": "sha512:92e3589bf1ff2382f9f06f350677f9f54822446e4bb2ab57a11786469fbfa1d2b28bdd22927bfa55075d5c7115745860c293f9eb0b85173a681d04418e9282e3"
+      }
+    },
+    "orca-server": {
+      "repo": "stablyai/orca",
+      "tag": "v1.4.280",
+      "version": "1.4.280",
+      "assets": {
+        "linux-x86_64": "orca-server-linux-x64.tar.gz",
+        "linux-aarch64": "orca-server-linux-arm64.tar.gz"
+      },
+      "checksums": "orca-server-sha256sums.txt",
+      "digests": {
+        "linux-x86_64": "sha256:314512639686b8c9e0c11e764b29df1fbc2b4dea836b3df5c962098fa6d01c55",
+        "linux-aarch64": "sha256:40a6bee6da028ef3da6da7c9024d0562ceca98a8523daa65d64509e3d7956a83"
+      }
+    }
+  },
+  "agents": {
+    "claude": {
+      "command": "claude",
+      "installer": "https://claude.ai/install.sh",
+      "style": "arg",
+      "version": "2.1.332",
+      "latest": {
+        "url": "https://downloads.claude.ai/claude-code-releases/latest"
+      }
+    },
+    "codex": {
+      "command": "codex",
+      "installer": "https://chatgpt.com/codex/install.sh",
+      "style": "env:CODEX_RELEASE",
+      "version": "0.172.0",
+      "latest": {
+        "url": "https://registry.npmjs.org/@openai/codex/latest",
+        "field": "version"
+      }
+    },
+    "opencode": {
+      "command": "opencode",
+      "installer": "https://opencode.ai/v2/install",
+      "style": "flag:--version",
+      "version": "2.4.2",
+      "latest": {
+        "url": "https://opencode.ai/update/api/latest/cli/npm",
+        "field": "version"
+      }
+    },
+    "pi": {
+      "command": "pi",
+      "installer": "https://pi.dev/install.sh",
+      "style": "none"
+    }
+  },
+  "git": {
+    "catppuccin_tmux": {
+      "url": "https://github.com/catppuccin/tmux",
+      "track": "tag",
+      "ref": "v2.3.2",
+      "commit": "32d0a8d95d562dd064a62a09d41af136561ae659"
+    },
+    "tmux_sensible": {
+      "url": "https://github.com/tmux-plugins/tmux-sensible",
+      "track": "head",
+      "commit": "25cb91f42d020f675bb0a2ce3fbd3a5d96119efa"
+    },
+    "tmux_resurrect": {
+      "url": "https://github.com/tmux-plugins/tmux-resurrect",
+      "track": "head",
+      "commit": "cff343cf9e81983d3da0c8562b01616f12e8d548"
+    },
+    "tmux_continuum": {
+      "url": "https://github.com/tmux-plugins/tmux-continuum",
+      "track": "head",
+      "commit": "0698e8f4b17d6454c71bf5212895ec055c578da0"
+    },
+    "catppuccin_vim": {
+      "url": "https://github.com/catppuccin/vim",
+      "track": "head",
+      "commit": "5c988d5acb4759e020eef04b036f6eab8fbb3e3a"
+    }
+  }
+}

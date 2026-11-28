@@ -1,7 +1,0 @@
-# Pinned upstream sources. Bump deliberately, together with the checksums.
-pins:
-  catppuccin_tmux: "d2d25bd3393fe43f19eb4fff6cdd2bdf5578e622"   # v2.3.0, same commit as the Mac and PACE
-  tmux_sensible: "25cb91f42d020f675bb0a2ce3fbd3a5d96119efa"
-  tmux_resurrect: "cff343cf9e81983d3da0c8562b01616f12e8d548"
-  tmux_continuum: "0698e8f4b17d6454c71bf5212895ec055c578da0"
-  catppuccin_vim: "5c988d5acb4759e020eef04b036f6eab8fbb3e3a"
