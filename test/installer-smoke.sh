@@ -84,6 +84,7 @@ if command -v expect >/dev/null 2>&1; then
   cat > "$tmp_dir/menu.exp" <<'EXP'
 set timeout 20
 spawn ./install.sh
+expect "Choice \\\[Enter\\\]: " { send "c\r" }
 expect "Choose 1-3 \\\[" { send "3\r" }
 expect "Choose 1-4 \\\[cli\\\]: " { send "1\r" }
 expect "Choose 1-3 \\\[standard\\\]: " { send "3\r" }
@@ -94,6 +95,17 @@ EXP
   grep -Fq 'host:     cluster' "$tmp_dir/menu.txt"
   grep -Fq 'action:   plan-only' "$tmp_dir/menu.txt"
   grep -Fq './bootstrap.sh --hostclass cluster --tier minimal' "$tmp_dir/menu.txt"
+  # The first screen: one keypress sets everything up; q leaves without doing anything.
+  cat > "$tmp_dir/quick.exp" <<'EXP'
+set timeout 20
+spawn ./install.sh
+expect "Choice \\\[Enter\\\]: " { send "q\r" }
+expect eof
+EXP
+  expect "$tmp_dir/quick.exp" | tr -d '\r' > "$tmp_dir/quick.txt"
+  grep -Fq 'Enter  set up everything' "$tmp_dir/quick.txt"
+  grep -Fq 'Will set up:' "$tmp_dir/quick.txt"
+  grep -Fq 'aborted before any action' "$tmp_dir/quick.txt"
 else
   echo '[WARN] expect not installed; skipped the interactive menu check' >&2
 fi

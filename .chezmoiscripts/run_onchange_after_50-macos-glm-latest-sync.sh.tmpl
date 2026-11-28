@@ -35,6 +35,14 @@ cat > "$tmp" <<'PLIST'
 </dict>
 </plist>
 PLIST
+# launchd is per account, not per HOME: only the account's real home may (re)load the agent,
+# so an apply into a temporary HOME (tests, previews) never replaces the live one.
+real_home="$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
+if [[ -n "$real_home" && "$HOME" != "$real_home" ]]; then
+  mv "$tmp" "$plist"
+  echo "glm-latest-sync: HOME is not the account home; LaunchAgent written but not loaded" >&2
+  exit 0
+fi
 if ! cmp -s "$tmp" "$plist" 2>/dev/null; then
   mv "$tmp" "$plist"
   launchctl bootout "gui/$(id -u)/$label" >/dev/null 2>&1 || true

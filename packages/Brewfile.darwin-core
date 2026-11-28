@@ -1,0 +1,4 @@
+# macOS apps every laptop tier needs: 1Password unlocks GitHub (SSH agent) and secrets
+# (op) during setup. Installed for the cli and full tiers.
+cask "1password"
+cask "1password-cli"

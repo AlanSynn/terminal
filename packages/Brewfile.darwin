@@ -90,7 +90,6 @@ brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
 
 # macOS GUI apps promoted from current-machine cask inventory.
-cask "1password-cli"
 cask "adobe-creative-cloud"
 cask "airserver"
 cask "antigravity-tools"
@@ -146,6 +145,5 @@ cask "zoom"
 # Required by the managed dotfiles (2026-11 re-base on the current Mac)
 brew "shfmt"
 brew "yt-dlp"
-cask "1password"
 cask "font-noto-sans-mono-cjk-kr"
 cask "antigravity-cli"

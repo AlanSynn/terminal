@@ -12,11 +12,15 @@
 #       NAME=op://vault/item/field) in the private layer's secrets.refs
 #       (~/.config/terminal-private, written by `just op-store-secrets`), else ~/.config/secrets/refs
 #   scripts/secrets.sh push HOST         copy the file to HOST over ssh (umask 077)
+#   scripts/secrets.sh setup [--dry-run] what the installer runs on laptops: migrate, then pull
+#       when 1Password references and an op session are available; never fatal
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/log.sh
 . "$ROOT_DIR/scripts/lib/log.sh"
+# shellcheck source=scripts/lib/private.sh
+. "$ROOT_DIR/scripts/lib/private.sh"
 
 SECRETS_DIR="${WB_SECRETS_DIR:-$HOME/.config/secrets}"
 SECRETS_FILE="$SECRETS_DIR/env"
@@ -28,7 +32,8 @@ fi
 BACKUP_DIR="$HOME/.local/state/workstation-bootstrap/backups/$(date -u +%Y%m%dT%H%M%SZ)"
 SECRET_NAME_RE='^[[:space:]]*export[[:space:]]+([A-Za-z_][A-Za-z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASS)[A-Za-z0-9_]*)='
 
-file_mode() { stat -f '%Lp' "$1" 2>/dev/null || stat -c '%a' "$1" 2>/dev/null; }
+# GNU stat first: on Linux `stat -f` means file-system status and prints something else.
+file_mode() { if stat -c '%a' "$1" >/dev/null 2>&1; then stat -c '%a' "$1"; else stat -f '%Lp' "$1" 2>/dev/null; fi; }
 
 ensure_store() {
   umask 077
@@ -153,6 +158,14 @@ cmd_pull() {
     printf 'export %s=%q\n' "$name" "$value" >> "$tmp"
   done < "$REFS_FILE"
   if [[ "$dry" == "--dry-run" ]]; then rm -f "$tmp"; return 0; fi
+  # Keep secrets that have no 1Password reference (e.g. migrated from ~/.zshenv).
+  if [[ -f "$SECRETS_FILE" ]]; then
+    local line n
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      n="$(printf '%s\n' "$line" | sed -nE 's/^[[:space:]]*export[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p')"
+      if [[ -n "$n" ]] && ! grep -q "^export $n=" "$tmp"; then printf '%s\n' "$line" >> "$tmp"; fi
+    done < "$SECRETS_FILE"
+  fi
   if grep -q '^export Z_AI_API_KEY=' "$tmp" && ! grep -q '^export ZAI_API_KEY=' "$tmp"; then
     printf 'export ZAI_API_KEY="${Z_AI_API_KEY}"\n' >> "$tmp"
   fi
@@ -168,11 +181,30 @@ cmd_push() {
   success "pushed $(names_in "$SECRETS_FILE" | wc -l | tr -d ' ') secret(s) to $host:~/.config/secrets/env"
 }
 
+cmd_setup() {
+  local dry="${1:-}"
+  cmd_migrate "$dry"
+  if [[ ! -f "$REFS_FILE" ]]; then
+    info "no 1Password references yet (private layer secrets.refs); secrets from 1Password skipped"
+  elif ! command -v op >/dev/null 2>&1; then
+    info "1Password CLI not installed; secrets from 1Password skipped (later: just secrets-pull)"
+  elif [[ "$dry" == "--dry-run" ]]; then
+    info "would fill $SECRETS_FILE from 1Password: $(cut -d= -f1 "$REFS_FILE" | grep -v '^#' | tr '\n' ' ')"
+  elif with_timeout "${OP_WAIT:-60}" op vault list --format json >/dev/null 2>&1; then
+    cmd_pull || warn "1Password pull failed; rerun 'just secrets-pull' later"
+  else
+    warn "1Password CLI gave no answer (app locked or CLI integration off); secrets from 1Password skipped (later: just secrets-pull)"
+  fi
+  [[ "$dry" == "--dry-run" ]] || cmd_status
+  return 0
+}
+
 case "${1:-status}" in
   status) cmd_status ;;
+  setup) shift; cmd_setup "${1:-}" ;;
   migrate) shift; cmd_migrate "${1:-}" ;;
   pull) shift; cmd_pull "${1:-}" ;;
   push) shift; cmd_push "${1:-}" ;;
-  -h|--help) sed -n '2,16p' "$0" ;;
+  -h|--help) sed -n '2,18p' "$0" ;;
   *) die "unknown command: $1 (status|migrate|pull|push)" ;;
 esac

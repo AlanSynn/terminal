@@ -8,7 +8,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$ROOT_DIR/scripts/lib/os.sh"
 
 HOSTCLASS="${WB_INSTALL_HOSTCLASS:-$(detect_hostclass)}"
-TIER="${WB_INSTALL_TIER:-cli}"
+TIER="${WB_INSTALL_TIER:-}"
 AUDIT_LEVEL="${WB_INSTALL_AUDIT:-standard}"
 ACTION="${WB_INSTALL_ACTION:-dry-run}"
 ASSUME_YES="${WB_INSTALL_ASSUME_YES:-0}"
@@ -22,20 +22,26 @@ Run the installer and choose everything from the terminal interface.
 There are no normal install flags: host class, tier, audit level, and action are
 selected in the menu so a new machine setup starts with one command.
 
-Menu flow:
+First screen (one keypress):
+  Enter  set up everything for the detected machine (packages, agent CLIs,
+         1Password, private layer, secrets, dotfiles, agent layer); files chezmoi
+         would change are backed up first
+  p      preview only     c  customize     q  quit
+
+Customize menu:
   1. Host class     laptop-mac / laptop-ubuntu / cluster (detected default)
-  2. Install tier   minimal / cli / full / ci
+  2. Install tier   minimal / cli / full / ci (default: full on a Mac, else cli)
   3. Audit level    standard / full / none
   4. Action         preview / apply / plan only / quit
 
 Clusters are rootless: no sudo and no Homebrew; pinned binaries go to ~/.local/bin.
 
 Safety:
-  - The default action is preview only.
-  - After a successful interactive preview, the installer can continue into
-    the same apply plan without restarting.
-  - Real apply asks you to type APPLY.
-  - Non-interactive real apply is refused unless CI explicitly sets approval.
+  - Without a terminal the default action is preview only.
+  - Customized real apply asks you to type APPLY.
+  - Non-interactive real apply is refused unless WB_INSTALL_ASSUME_YES=1 is set
+    (as `just cluster HOST` does for a remote run).
+  - WB_INSTALL_* variables preselect everything and skip the screens.
 
 Every run prints a run id, planned flow, and [FLOW] progress markers.
 Advanced automation should call bootstrap.sh directly or use the test recipes.
@@ -48,6 +54,19 @@ if [[ $# -gt 0 ]]; then
     *) die "install choices are selected through the interface; run ./install.sh" ;;
   esac
 fi
+
+# What a full setup means per host class (the default tier when none is chosen).
+default_tier() {
+  case "$1" in laptop-mac) printf 'full\n' ;; *) printf 'cli\n' ;; esac
+}
+tier_summary() {
+  case "$HOSTCLASS/$TIER" in
+    laptop-mac/full) printf 'Homebrew packages, GUI and App Store apps, VS Code extensions, macOS defaults' ;;
+    laptop-mac/*) printf 'Homebrew packages (%s tier)' "$TIER" ;;
+    laptop-ubuntu/*) printf 'apt prerequisites, Linuxbrew packages, language tools (%s tier)' "$TIER" ;;
+    cluster/*) printf 'pinned chezmoi, starship and uv in ~/.local/bin (no sudo, no Homebrew)' ;;
+  esac
+}
 
 validate_hostclass() {
   case "$1" in laptop-mac|laptop-ubuntu|cluster) ;; *) die "unsupported host class: $1" ;; esac
@@ -158,25 +177,62 @@ menu_choice() {
   done
 }
 
+# One screen, one keypress: Enter sets up everything for the detected machine.
+quick_screen() {
+  local answer extra=""
+  [[ "$HOSTCLASS" == "cluster" ]] || extra="1Password unlock, "
+  cat > /dev/tty <<SCREEN
+
+workstation-bootstrap
+---------------------
+This machine:  $HOSTCLASS ($(detect_os) $(detect_arch))
+Will set up:   $(tier_summary)
+               agent CLIs (claude, codex, opencode, pi), ${extra}private layer, secrets,
+               dotfiles (zsh/bash, tmux, vim, git, ssh), coresearch agent layer
+Safety:        files that would change are backed up first; nothing secret is printed
+
+  Enter  set up everything
+  p      preview only (no changes)
+  c      customize (host class, tier, audit, action)
+  q      quit
+SCREEN
+  while true; do
+    printf 'Choice [Enter]: ' > /dev/tty
+    IFS= read -r answer < /dev/tty || answer=q
+    case "$answer" in
+      "") ACTION=apply; ASSUME_YES=1; return 0 ;;
+      p|P) ACTION=dry-run; return 0 ;;
+      c|C) return 1 ;;
+      q|Q) ACTION=quit; return 0 ;;
+      *) warn "choose Enter, p, c or q" ;;
+    esac
+  done
+}
+
 select_from_interface() {
-  if is_tty; then
-    cat > /dev/tty <<'BANNER'
+  if ! is_tty; then
+    info "non-interactive mode: using WB_INSTALL_* environment/default selections"
+    return 0
+  fi
+  # Preselected by environment (e.g. `just cluster HOST`): no screens at all.
+  [[ -n "${WB_INSTALL_ACTION:-}" ]] && return 0
+  quick_screen && return 0
+
+  cat > /dev/tty <<'BANNER'
 
 workstation-bootstrap installer
 -------------------------------
-Run one command, choose from the interface, preview first, apply only when ready.
+Choose each setting; preview first, apply only when ready.
 BANNER
-  else
-    info "non-interactive mode: using WB_INSTALL_* environment/default selections"
-  fi
 
   HOSTCLASS="$(menu_choice 'Host class' "$HOSTCLASS" "$(detect_hostclass)" \
     'laptop-mac|laptop-mac — macOS laptop: Homebrew, zsh, GUI apps in full tier' \
     'laptop-ubuntu|laptop-ubuntu — Ubuntu laptop: apt + Linuxbrew, zsh' \
     'cluster|cluster — rootless HPC account: no sudo/brew, bash, pinned ~/.local/bin tools')"
   validate_hostclass "$HOSTCLASS"
+  [[ -n "${WB_INSTALL_TIER:-}" ]] || TIER="$(default_tier "$HOSTCLASS")"
 
-  TIER="$(menu_choice 'Install tier' "$TIER" 'cli' \
+  TIER="$(menu_choice 'Install tier' "$TIER" "$(default_tier "$HOSTCLASS")" \
     'minimal|minimal — native prereqs, brew/linuxbrew, common packages, dotfiles' \
     'cli|cli — minimal + language tools and shared CLI tooling' \
     'full|full — cli + macOS GUI apps, MAS, VS Code extensions, OS defaults' \
@@ -199,6 +255,7 @@ BANNER
 }
 
 validate_hostclass "$HOSTCLASS"
+[[ -n "$TIER" ]] || TIER="$(default_tier "$HOSTCLASS")"
 validate_tier "$TIER"
 validate_audit "$AUDIT_LEVEL"
 ACTION="$(normalize_action "$ACTION")"

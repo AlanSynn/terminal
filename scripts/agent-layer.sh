@@ -22,6 +22,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT_DIR/scripts/lib/log.sh"
 # shellcheck source=scripts/lib/private.sh
 . "$ROOT_DIR/scripts/lib/private.sh"
+use_1password_agent
 
 DRY_RUN="${BOOTSTRAP_DRY_RUN:-0}"
 WORKSPACE="${WB_WORKSPACE_ROOT:-}"

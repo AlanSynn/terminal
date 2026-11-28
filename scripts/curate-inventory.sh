@@ -72,7 +72,7 @@ extract_brewfile_kind brew "$tmp_dir/manifest-brew" \
   "$ROOT_DIR/packages/Brewfile.linux"
 
 sort_file "$inventory_dir/brew-casks.txt" "$tmp_dir/current-cask"
-extract_brewfile_kind cask "$tmp_dir/manifest-cask" "$ROOT_DIR/packages/Brewfile.darwin"
+extract_brewfile_kind cask "$tmp_dir/manifest-cask" "$ROOT_DIR/packages/Brewfile.darwin-core" "$ROOT_DIR/packages/Brewfile.darwin"
 
 extract_first_column_manifest "$inventory_dir/mas-list.txt" "$tmp_dir/current-mas"
 extract_first_column_manifest "$ROOT_DIR/packages/mas.darwin.txt" "$tmp_dir/manifest-mas"

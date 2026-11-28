@@ -8,6 +8,26 @@
 WB_PRIVATE_DIR="$HOME/.config/terminal-private"
 WB_PRIVATE_REPO="${WB_PRIVATE_REPO:-AlanSynn/terminal-private}"
 
+# Let ssh/git in this process use the 1Password SSH agent when it is on, so GitHub works
+# before ~/.ssh/config (which points at the agent on macOS) has been applied.
+use_1password_agent() {
+  local sock="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+  [[ "$(uname -s)" == "Darwin" ]] || sock="$HOME/.1password/agent.sock"
+  if [[ -S "$sock" ]]; then export SSH_AUTH_SOCK="$sock"; fi
+  return 0
+}
+
+# Run "$@" but give up after $1 seconds (macOS has no timeout(1) by default).
+with_timeout() {
+  local secs="$1" pid watcher rc
+  shift
+  "$@" & pid=$!
+  ( sleep "$secs"; kill "$pid" 2>/dev/null ) & watcher=$!
+  wait "$pid"; rc=$?
+  kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
+  return "$rc"
+}
+
 gh_ready() { command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; }
 
 # GitHub access through gh (https) or an SSH key (on disk or from the 1Password SSH agent).

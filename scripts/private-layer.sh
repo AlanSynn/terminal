@@ -17,6 +17,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT_DIR/scripts/lib/private.sh"
 
 DRY_RUN="${BOOTSTRAP_DRY_RUN:-0}"
+use_1password_agent
 show_dir="${WB_PRIVATE_DIR/#$HOME/~}"
 
 harden() {
@@ -34,13 +35,29 @@ cmd_status() {
     warn "no private layer at $show_dir: public defaults in use (after 'gh auth login', run 'just private')"
     return 0
   fi
-  local n; n="$(find "$WB_PRIVATE_DIR/ssh" -name '*.conf' 2>/dev/null | wc -l | tr -d ' ')"
+  local n=0
+  [[ -d "$WB_PRIVATE_DIR/ssh" ]] && n="$(find "$WB_PRIVATE_DIR/ssh" -name '*.conf' | wc -l | tr -d ' ')"
   info "  ssh host files: $n"
   [[ -f "$WB_PRIVATE_DIR/data.json" ]] && info "  data.json: present" || warn "  data.json: missing"
   [[ -f "$WB_PRIVATE_DIR/secrets.refs" ]] && info "  secrets.refs: present" || info "  secrets.refs: absent"
-  local mode; mode="$(stat -f '%Lp' "$WB_PRIVATE_DIR" 2>/dev/null || stat -c '%a' "$WB_PRIVATE_DIR")"
+  local mode
+  # GNU stat first: on Linux `stat -f` means file-system status and prints something else.
+  if stat -c '%a' "$WB_PRIVATE_DIR" >/dev/null 2>&1; then mode="$(stat -c '%a' "$WB_PRIVATE_DIR")"; else mode="$(stat -f '%Lp' "$WB_PRIVATE_DIR")"; fi
   [[ "$mode" == "700" ]] || warn "  $show_dir is mode $mode; expected 700"
   return 0
+}
+
+# On a terminal, offer a browser login with gh when neither gh nor an SSH key reaches GitHub.
+offer_gh_login() {
+  [[ "$DRY_RUN" == "1" ]] && return 0
+  command -v gh >/dev/null 2>&1 || return 0
+  { : </dev/tty; } 2>/dev/null || return 0
+  local answer
+  printf '\nThe private layer (%s) needs GitHub access. Log in with gh now (browser)? [Y/n]: ' "$WB_PRIVATE_REPO" > /dev/tty
+  IFS= read -r answer < /dev/tty || answer=n
+  case "$answer" in n|N|no|NO) return 0 ;; esac
+  gh auth login --hostname github.com --git-protocol https --web < /dev/tty > /dev/tty 2>&1 \
+    || warn "gh login did not finish"
 }
 
 cmd_pull() {
@@ -63,8 +80,11 @@ cmd_pull() {
     return 0
   fi
   if [[ "$WB_PRIVATE_REPO" != /* && "$WB_PRIVATE_REPO" != file://* ]] && ! github_access; then
-    warn "private layer not fetched: no GitHub access yet. Run 'gh auth login' (or enable the 1Password SSH agent), then 'just private'"
-    return 0
+    offer_gh_login
+    if ! github_access; then
+      warn "private layer not fetched: no GitHub access yet. Run 'gh auth login' (or set up 1Password: just op-github-key), then 'just private'"
+      return 0
+    fi
   fi
   if [[ "$DRY_RUN" == "1" ]]; then
     info "would clone $WB_PRIVATE_REPO into $show_dir (mode 700)"

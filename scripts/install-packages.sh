@@ -66,13 +66,16 @@ case "$TIER" in
     ;;
   cli)
     run_brew_bundle "$ROOT_DIR/packages/Brewfile.common"
-    if is_linux; then
+    if is_macos; then
+      run_brew_bundle "$ROOT_DIR/packages/Brewfile.darwin-core"
+    elif is_linux; then
       run_brew_bundle "$ROOT_DIR/packages/Brewfile.linux"
     fi
     ;;
   full)
     run_brew_bundle "$ROOT_DIR/packages/Brewfile.common"
     if is_macos; then
+      run_brew_bundle "$ROOT_DIR/packages/Brewfile.darwin-core"
       run_brew_bundle "$ROOT_DIR/packages/Brewfile.darwin"
       install_mas_apps
     elif is_linux; then

@@ -4,6 +4,8 @@
 # that `just secrets-pull` reads. Values never pass through argv or this script's output.
 #
 #   scripts/onepassword.sh status          app integration, SSH agent, GitHub key, secret refs
+#   scripts/onepassword.sh unlock          installer step: guide the one-time app settings, then
+#       github-key; never fatal
 #   scripts/onepassword.sh github-key      create (once) an Ed25519 "GitHub SSH (workstation)"
 #       key in 1Password, write its public half to ~/.ssh/github-1password.pub and register it
 #       on GitHub as an authentication key (needs gh scope admin:public_key)
@@ -41,8 +43,10 @@ print(next((n for n in ("Personal","Private","Employee") if n in names), ""))' |
 }
 
 # With the app integration `op whoami` reports "not signed in" until a real command asks the
-# app (which may show an approval prompt), so probe with a cheap read instead.
-op_ready() { command -v op >/dev/null 2>&1 && op vault list --format json >/dev/null 2>&1; }
+# app, and a locked app waits for its approval prompt; so probe with a cheap read that gives up
+# after OP_WAIT seconds (status uses a short wait, the installer a long one).
+OP_WAIT="${OP_WAIT:-8}"
+op_ready() { command -v op >/dev/null 2>&1 && with_timeout "$OP_WAIT" op vault list --format json >/dev/null 2>&1; }
 
 need_op() {
   command -v op >/dev/null 2>&1 || die "1Password CLI (op) not installed (brew install --cask 1password-cli)"
@@ -52,12 +56,23 @@ need_op() {
 
 cmd_status() {
   if ! command -v op >/dev/null 2>&1; then warn "op not installed"; return 0; fi
-  if op_ready; then success "op: signed in through the 1Password app"; else warn "op: not signed in (turn on 'Integrate with 1Password CLI' in the app)"; fi
+  if op_ready; then success "op: signed in through the 1Password app"; else warn "op: no answer within ${OP_WAIT}s (app locked: approve its prompt; or turn on 'Integrate with 1Password CLI')"; fi
   if [[ -S "$AGENT_SOCK" ]]; then success "1Password SSH agent: on"; else warn "1Password SSH agent: off (Settings > Developer > 'Use the SSH agent')"; fi
   if [[ -f "$PUB_FILE" ]]; then info "GitHub key (public half): ${PUB_FILE/#$HOME/~}"; else info "GitHub key: not set up (just op-github-key)"; fi
   if [[ -f "$REFS_FILE" ]]; then info "secret references: $(grep -c '=op://' "$REFS_FILE" || true) in the private layer"; else info "secret references: none yet (just op-store-secrets)"; fi
 }
 
+github_ssh_ok() {  # GitHub accepts the 1Password key through the agent
+  [[ -S "$AGENT_SOCK" && -f "$PUB_FILE" ]] || return 1
+  # The macOS socket path contains a space, which ssh's -o IdentityAgent=PATH cannot take;
+  # hand it over through SSH_AUTH_SOCK instead.
+  local out
+  out="$(SSH_AUTH_SOCK="$AGENT_SOCK" ssh -o BatchMode=yes -o ConnectTimeout=10 -o IdentitiesOnly=yes \
+    -o IdentityFile="$PUB_FILE" -o IdentityAgent=SSH_AUTH_SOCK -T git@github.com 2>&1 || true)"
+  [[ "$out" == *"successfully authenticated"* ]]
+}
+
+# Returns 0 when GitHub SSH works through 1Password afterwards, 1 otherwise (with the fix).
 cmd_github_key() {
   need_op
   if ! op item get "$KEY_TITLE" ${VAULT_ARGS[@]+"${VAULT_ARGS[@]}"} >/dev/null 2>&1; then
@@ -69,13 +84,23 @@ cmd_github_key() {
   pub="$(op item get "$KEY_TITLE" ${VAULT_ARGS[@]+"${VAULT_ARGS[@]}"} --fields 'label=public key')"
   [[ "$pub" == ssh-ed25519\ * ]] || die "could not read the public key of '$KEY_TITLE'"
   (umask 022; mkdir -p "$HOME/.ssh"; printf '%s\n' "$pub" > "$PUB_FILE")
-  success "public key written to ${PUB_FILE/#$HOME/~}"
-
-  gh_ready || die "gh is not logged in: run 'gh auth login', then rerun"
+  info "public key of '$KEY_TITLE' written to ${PUB_FILE/#$HOME/~}"
+  if [[ ! -S "$AGENT_SOCK" ]]; then
+    warn "1Password SSH agent is off: turn on Settings > Developer > 'Use the SSH agent'"
+    return 1
+  fi
+  if github_ssh_ok; then
+    success "GitHub SSH works through the 1Password agent"
+    return 0
+  fi
+  # Not accepted yet: register the key (first machine only; later machines reuse it).
+  if ! gh_ready; then
+    warn "GitHub does not know this key yet and gh is not logged in: run 'gh auth login', then 'just op-github-key'"
+    return 1
+  fi
   if ! gh auth status 2>&1 | grep -q "admin:public_key"; then
-    warn "gh needs the admin:public_key scope to register the key. Run:"
-    warn "  gh auth refresh -h github.com -s admin:public_key"
-    warn "then rerun 'just op-github-key'"
+    warn "gh needs the admin:public_key scope to register the key: run"
+    warn "  gh auth refresh -h github.com -s admin:public_key   then 'just op-github-key'"
     return 1
   fi
   local material; material="$(awk '{print $2}' "$PUB_FILE")"
@@ -85,20 +110,54 @@ cmd_github_key() {
     gh ssh-key add "$PUB_FILE" --title "1Password (workstation)" --type authentication
     success "key registered on GitHub (authentication)"
   fi
-  if [[ -S "$AGENT_SOCK" ]]; then
-    local out
-    # The macOS socket path contains a space, which ssh's -o IdentityAgent=PATH cannot take;
-    # hand it over through SSH_AUTH_SOCK instead.
-    out="$(SSH_AUTH_SOCK="$AGENT_SOCK" ssh -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityFile="$PUB_FILE" \
-         -o IdentityAgent=SSH_AUTH_SOCK -T git@github.com 2>&1 || true)"
-    if [[ "$out" == *"successfully authenticated"* ]]; then
-      success "GitHub SSH works through the 1Password agent"
-    else
-      warn "GitHub did not accept the 1Password key yet (approve the agent prompt, or check the key in 1Password)"
-    fi
-  else
-    warn "1Password SSH agent is off: turn on Settings > Developer > 'Use the SSH agent' to use this key"
+  if github_ssh_ok; then
+    success "GitHub SSH works through the 1Password agent"
+    return 0
   fi
+  warn "GitHub did not accept the 1Password key yet (approve the 1Password prompt, or check the key's vault is served by the agent)"
+  return 1
+}
+
+can_ask() { { : </dev/tty; } 2>/dev/null; }
+
+# Installer step on laptops: get 1Password ready (guiding the one-time app settings), then
+# the GitHub key. Never fatal: without 1Password the installer falls back to gh login.
+cmd_unlock() {
+  if [[ "${BOOTSTRAP_DRY_RUN:-0}" == "1" ]]; then
+    info "would guide the 1Password sign-in (app integration + SSH agent) and set up the GitHub key"
+    return 0
+  fi
+  if ! command -v op >/dev/null 2>&1; then
+    warn "1Password CLI not installed; skipping (GitHub access then comes from gh login)"
+    return 0
+  fi
+  local tries=0 answer
+  OP_WAIT=90
+  if can_ask; then
+    printf '\n1Password: approve the prompt from the 1Password app if one appears (Touch ID or password).\n' > /dev/tty
+  fi
+  until op_ready && [[ -S "$AGENT_SOCK" ]]; do
+    tries=$((tries + 1))
+    if ! can_ask || (( tries > 3 )); then
+      warn "1Password is not ready; skipped (later: just op-github-key, just private, just secrets-pull)"
+      return 0
+    fi
+    if [[ "$(uname -s)" == "Darwin" ]]; then open -a "1Password" >/dev/null 2>&1 || true; fi
+    {
+      printf '\n1Password (one time on this machine):\n'
+      printf '  1. sign in to the 1Password app\n'
+      printf '  2. Settings > Developer: turn on "Integrate with 1Password CLI" and "Use the SSH agent"\n'
+      printf 'Press Enter when done (s to skip): '
+    } > /dev/tty
+    IFS= read -r answer < /dev/tty || answer=s
+    if [[ "$answer" == s || "$answer" == S ]]; then
+      warn "1Password skipped (later: just op-github-key, just private, just secrets-pull)"
+      return 0
+    fi
+  done
+  success "1Password ready (CLI integration and SSH agent)"
+  cmd_github_key || warn "GitHub key through 1Password not ready; the installer will offer gh login instead"
+  return 0
 }
 
 cmd_store_secrets() {
@@ -165,8 +224,9 @@ json.dump(tpl, sys.stdout)
 
 case "${1:-status}" in
   status) cmd_status ;;
+  unlock) cmd_unlock ;;
   github-key) cmd_github_key ;;
   store-secrets) cmd_store_secrets ;;
-  -h|--help) sed -n '2,17p' "$0" ;;
-  *) die "unknown command: $1 (status|github-key|store-secrets)" ;;
+  -h|--help) sed -n '2,19p' "$0" ;;
+  *) die "unknown command: $1 (status|unlock|github-key|store-secrets)" ;;
 esac

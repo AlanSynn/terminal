@@ -3,9 +3,10 @@
 #
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/AlanSynn/terminal/main/get.sh)"
 #
-# Fetches this public repo and starts ./install.sh, whose menu previews by default. Nothing
-# private comes from here: after GitHub login, `just private` (or the installer on a laptop)
-# adds the private layer, and `just secrets-pull` fills secrets from 1Password.
+# Fetches this public repo (or updates an existing clean checkout) and starts ./install.sh,
+# whose first screen sets up everything with one Enter. Nothing private comes from here: on
+# a laptop the installer unlocks 1Password and fetches the private layer with GitHub auth;
+# a cluster gets them pushed from a laptop (`just cluster HOST`).
 #
 # Environment (all optional):
 #   WB_DIR       checkout directory (default ~/Workspace/terminal; ~/terminal on clusters)
@@ -37,7 +38,13 @@ fi
 command -v git >/dev/null 2>&1 || die "git is required (Ubuntu: sudo apt-get install -y git curl), then rerun"
 
 if [[ -d "$DIR/.git" ]]; then
-  say "using the existing checkout at $DIR (update it with: git -C $DIR pull --ff-only)"
+  # Rerunning the one-liner updates a clean checkout; local edits are never touched.
+  if [[ -z "$(git -C "$DIR" status --porcelain --untracked-files=no)" ]] \
+     && git -C "$DIR" pull --ff-only --quiet 2>/dev/null; then
+    say "using the existing checkout at $DIR (updated)"
+  else
+    say "using the existing checkout at $DIR as is (local changes or no fast-forward; not updated)"
+  fi
 elif [[ -e "$DIR" ]]; then
   die "$DIR exists and is not a git checkout; set WB_DIR to another directory"
 else

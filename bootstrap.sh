@@ -51,6 +51,8 @@ export BOOTSTRAP_ASSUME_YES="$ASSUME_YES"
 . "$ROOT_DIR/scripts/lib/os.sh"
 # shellcheck source=scripts/lib/redact.sh
 . "$ROOT_DIR/scripts/lib/redact.sh"
+# shellcheck source=scripts/lib/private.sh
+. "$ROOT_DIR/scripts/lib/private.sh"
 
 HOSTCLASS="${HOSTCLASS:-$(detect_hostclass)}"
 case "$HOSTCLASS" in
@@ -152,17 +154,33 @@ run_chezmoi() {
   # --promptChoice is keyed by the prompt text in .chezmoi.toml.tmpl.
   local choices="Host class=$HOSTCLASS"
   [[ -n "$SITE" ]] && choices="$choices,Cluster site=$SITE"
-  init_args=(--source "$ROOT_DIR" --promptChoice "$choices")
-  if [[ -t 0 ]]; then
-    chezmoi init "${init_args[@]}"
-  else
-    chezmoi init "${init_args[@]}" --promptDefaults
-  fi
+  # Every other prompt takes its default, so the one-line setup never stops here
+  # (WB_WORKSPACE_ROOT overrides the workspace directory).
+  init_args=(--source "$ROOT_DIR" --promptChoice "$choices" --promptDefaults)
+  [[ -n "${WB_WORKSPACE_ROOT:-}" ]] && init_args+=(--promptString "Workspace root=$WB_WORKSPACE_ROOT")
+  chezmoi init "${init_args[@]}"
+  backup_before_apply
   chezmoi_args=(apply --source "$ROOT_DIR")
   if [[ "$ASSUME_YES" == "1" ]]; then
     chezmoi_args+=(--force)
   fi
   chezmoi "${chezmoi_args[@]}"
+}
+
+# Copy every existing file chezmoi is about to change into a private tarball first, so a
+# first run on a machine with its own dotfiles (or --force) can always be undone.
+backup_before_apply() {
+  local list dest n
+  list="$(chezmoi status --source "$ROOT_DIR" --exclude scripts,externals 2>/dev/null \
+    | awk 'substr($0,2,1)=="M" {print substr($0,4)}' \
+    | while IFS= read -r p; do [[ -f "$HOME/$p" || -L "$HOME/$p" ]] && printf '%s\n' "$p"; done || true)"
+  [[ -n "$list" ]] || { info "no existing files will change; nothing to back up"; return 0; }
+  dest="$HOME/.local/state/workstation-bootstrap/backups/$(date -u +%Y%m%dT%H%M%SZ)-pre-apply"
+  (umask 077; mkdir -p "$dest")
+  printf '%s\n' "$list" | (cd "$HOME" && tar -cf "$dest/home.tar" -T -)
+  chmod 600 "$dest/home.tar"
+  n="$(printf '%s\n' "$list" | wc -l | tr -d ' ')"
+  success "backed up $n file(s) chezmoi will change: ${dest/#$HOME/~}/home.tar (restore: tar -xf it in ~)"
 }
 
 run_step "doctor" "$ROOT_DIR/scripts/doctor.sh"
@@ -190,21 +208,30 @@ if [[ "$TIER" == "cli" || "$TIER" == "full" ]]; then
   run_step "install agent CLIs" "$ROOT_DIR/scripts/install-agent-clis.sh" --hostclass "$HOSTCLASS"
 fi
 
+# Laptops unlock with 1Password: its SSH agent reaches GitHub (private layer, private repos)
+# and its items fill the secrets file. The step guides the one-time app settings and never
+# fails the run; without 1Password the private layer step offers a gh browser login.
+if [[ "$HOSTCLASS" != "cluster" ]]; then
+  run_step "1Password" "$ROOT_DIR/scripts/onepassword.sh" unlock
+  use_1password_agent
+fi
+
 # Private layer (AlanSynn/terminal-private): fetched with GitHub auth on laptops; clusters get
-# a copy pushed from a laptop (`just private-push HOST`) and hold no GitHub credential for it.
+# a copy pushed from a laptop (`just cluster HOST`) and hold no GitHub credential for it.
 if [[ "$HOSTCLASS" == "cluster" ]]; then
   run_step "private layer status" "$ROOT_DIR/scripts/private-layer.sh" status
 else
   run_step "private layer" "$ROOT_DIR/scripts/private-layer.sh" pull
 fi
 
-# Move plaintext secret exports out of ~/.zshenv before the managed .zshenv replaces it.
-if [[ "$HOSTCLASS" != "cluster" ]]; then
-  if [[ "$DRY_RUN" == "1" ]]; then
-    run_step "secrets migration preview" "$ROOT_DIR/scripts/secrets.sh" migrate --dry-run
-  else
-    run_step "secrets migration" "$ROOT_DIR/scripts/secrets.sh" migrate
-  fi
+# Secrets: move plaintext exports out of ~/.zshenv before the managed .zshenv replaces it,
+# then fill the rest from 1Password. Clusters receive the file from a laptop.
+if [[ "$HOSTCLASS" == "cluster" ]]; then
+  run_step "secrets status" "$ROOT_DIR/scripts/secrets.sh" status
+elif [[ "$DRY_RUN" == "1" ]]; then
+  run_step "secrets preview" "$ROOT_DIR/scripts/secrets.sh" setup --dry-run
+else
+  run_step "secrets" "$ROOT_DIR/scripts/secrets.sh" setup
 fi
 
 run_step "chezmoi dotfiles" run_chezmoi
@@ -217,3 +244,4 @@ fi
 
 run_step "verify" "$ROOT_DIR/scripts/verify-new-machine.sh" "--tier" "$TIER"
 success "bootstrap flow complete"
+[[ "$DRY_RUN" == "1" ]] || "$ROOT_DIR/scripts/next-steps.sh" "$HOSTCLASS"
