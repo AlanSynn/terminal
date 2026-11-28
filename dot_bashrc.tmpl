@@ -1,0 +1,64 @@
+{{- $hc := includeTemplate "hostclass" . | trim -}}
+# ~/.bashrc - managed by workstation-bootstrap (chezmoi); host class: {{ $hc }}.
+# Machine-specific exports: ~/.config/shell/local.sh (e.g. MAMBA_EXE, MAMBA_ROOT_PREFIX,
+# CACHE_ENSURE_ROOT). Interactive extras: ~/.config/shell/local-interactive.sh.
+#
+# bash also reads this file for `ssh host cmd`, so everything above the interactive guard
+# must stay silent: scp, rsync and agents running remote commands depend on it.
+
+# Source global definitions
+if [ -f /etc/bashrc ]; then
+    . /etc/bashrc
+fi
+
+# Shared environment (PATH, tool homes, scratch caches, secrets, local.sh)
+[ -r "$HOME/.config/shell/env.sh" ] && . "$HOME/.config/shell/env.sh"
+
+# Scratch resilience: converge home->scratch cache links (bounded, stamped, silent unless
+# interactive; SKIP_CACHE_ENSURE=1 disables). Runs before the guard: Slurm jobs need it.
+[ -r "$HOME/.config/shell/cache-ensure.sh" ] && . "$HOME/.config/shell/cache-ensure.sh" || true
+
+# micromamba / mamba (MAMBA_EXE and MAMBA_ROOT_PREFIX come from local.sh)
+if [ -z "${MAMBA_EXE:-}" ] && [ -x "$HOME/.local/bin/micromamba" ]; then
+    export MAMBA_EXE="$HOME/.local/bin/micromamba"
+fi
+if [ -n "${MAMBA_EXE:-}" ] && [ -x "$MAMBA_EXE" ]; then
+    __mamba_setup="$("$MAMBA_EXE" shell hook --shell bash ${MAMBA_ROOT_PREFIX:+--root-prefix "$MAMBA_ROOT_PREFIX"} 2> /dev/null)"
+    if [ $? -eq 0 ]; then
+        eval "$__mamba_setup"
+    else
+        alias micromamba="$MAMBA_EXE"
+    fi
+    unset __mamba_setup
+fi
+
+# nvm
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
+
+# Shared ssh-agent for Git over SSH on login and Slurm interactive nodes
+[ -r "$HOME/.config/shell/ssh-agent.sh" ] && . "$HOME/.config/shell/ssh-agent.sh"
+
+# Re-apply the PATH order from env.sh after nvm and mamba prepended their own entries.
+[ -r "$HOME/.config/shell/env.sh" ] && . "$HOME/.config/shell/env.sh"
+
+# ---- interactive only below ----
+case $- in
+    *i*) ;;
+    *) return ;;
+esac
+
+# stty sanity (kept first so prompt hooks added later are not clobbered)
+if [ -t 1 ]; then
+    PROMPT_COMMAND="stty sane${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+fi
+
+# Prompt: starship (Catppuccin Latte palette) when installed
+if command -v starship >/dev/null 2>&1; then
+    eval "$(starship init bash)"
+fi
+
+[ -r "$HOME/.config/shell/interactive.sh" ] && . "$HOME/.config/shell/interactive.sh"
+[ -r "$HOME/.config/shell/local-interactive.sh" ] && . "$HOME/.config/shell/local-interactive.sh"
+true

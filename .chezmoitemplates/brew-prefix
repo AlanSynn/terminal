@@ -1,0 +1,5 @@
+{{- if eq .chezmoi.os "darwin" -}}
+{{-   if eq .chezmoi.arch "arm64" }}/opt/homebrew{{ else }}/usr/local{{ end -}}
+{{- else if stat "/home/linuxbrew/.linuxbrew/bin/brew" -}}
+/home/linuxbrew/.linuxbrew
+{{- end -}}

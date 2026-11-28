@@ -78,3 +78,19 @@ load_homebrew_env() {
   fi
   return 1
 }
+
+# Host class (mirrors .chezmoitemplates/hostclass): laptop-mac | laptop-ubuntu | cluster.
+detect_hostclass() {
+  if is_macos; then
+    printf 'laptop-mac\n'
+  elif command -v sbatch >/dev/null 2>&1 || [[ -d /opt/slurm ]]; then
+    printf 'cluster\n'
+  else
+    printf 'laptop-ubuntu\n'
+  fi
+}
+
+# Site overlay for clusters (mirrors .chezmoitemplates/site).
+detect_site() {
+  if [[ -d /storage/scratch1 ]]; then printf 'pace-phoenix\n'; else printf 'generic\n'; fi
+}

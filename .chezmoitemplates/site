@@ -1,0 +1,8 @@
+{{- /* Site overlay for clusters: generic | pace-phoenix. */ -}}
+{{- if and (hasKey . "site") .site -}}
+{{- .site -}}
+{{- else if stat "/storage/scratch1" -}}
+pace-phoenix
+{{- else -}}
+generic
+{{- end -}}

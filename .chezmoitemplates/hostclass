@@ -1,0 +1,12 @@
+{{- /* Host class: laptop-mac | laptop-ubuntu | cluster.
+       The value saved by `chezmoi init` (or passed with --override-data) wins;
+       otherwise detect it so templates also render without an initialised config. */ -}}
+{{- if and (hasKey . "hostclass") .hostclass -}}
+{{- .hostclass -}}
+{{- else if eq .chezmoi.os "darwin" -}}
+laptop-mac
+{{- else if or (lookPath "sbatch") (stat "/opt/slurm") -}}
+cluster
+{{- else -}}
+laptop-ubuntu
+{{- end -}}

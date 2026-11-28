@@ -1,87 +1,168 @@
-# Chezmoi-managed zshrc
-# Machine: ipsec-10-2-64-173 | OS: darwin
-# vim: set ft=zsh:
+{{- $hc := includeTemplate "hostclass" . | trim -}}
+{{- $brew := includeTemplate "brew-prefix" . | trim -}}
+# ~/.zshrc - managed by workstation-bootstrap (chezmoi); host class: {{ $hc }}.
+# Mirrors the source Mac's ~/.zshrc (2026-11). PATH and tool homes live in
+# ~/.config/shell/env.sh; shared aliases and ccv in ~/.config/shell/interactive.sh;
+# machine-local additions in ~/.config/shell/local-interactive.sh (unmanaged).
 
-# Path configuration
-export PATH=$HOME/bin:/usr/local/bin:$PATH
-
-# Oh-My-Zsh installation
 export ZSH="$HOME/.oh-my-zsh"
-
-# Theme: Pure prompt
 ZSH_THEME=""
-fpath+=("$(brew --prefix)/share/zsh/site-functions")
-fpath+=($HOME/.oh-my-zsh/custom/themes/pure)
-autoload -U promptinit; promptinit
 
-# Git stash status in prompt
-zstyle :prompt:pure:git:stash show yes
-prompt pure
+# Pure manages the terminal title itself.
+# DISABLE_AUTO_TITLE="true"
+DISABLE_LS_COLORS=true
 
-# History Configuration
-HIST_STAMPS="mm/dd/yyyy"
-HISTSIZE=100000000
-SAVEHIST=100000000
-HISTFILE=~/.zsh_history
-setopt appendhistory     # Append history to the history file (no overwriting)
-setopt sharehistory      # Share history across terminals
-setopt incappendhistory  # Immediately append to the history file
-
-# Plugins
 plugins=(
-    git
-    brew
-    common-aliases
-    node
-    npm
-    sudo
-    z
-    colored-man-pages
-    colorize
-    cp
-    zsh-syntax-highlighting
-    zsh-autosuggestions
-    macos
+  git
+  sudo
+  extract
+  z
+  fzf
+  command-not-found
+  zsh-autosuggestions
+  zsh-syntax-highlighting
 )
 
-source $ZSH/oh-my-zsh.sh
+# fpath+=($HOME/.oh-my-zsh/themes/pure)
 
-# GPG TTY
-export GPG_TTY=$(tty)
+# autoload -U promptinit; promptinit
+# prompt pure
 
-# Personal configuration
-[ -f "$HOME/.zshrc.alan" ] && source "$HOME/.zshrc.alan"
+[ -r "$ZSH/oh-my-zsh.sh" ] && source $ZSH/oh-my-zsh.sh
 
-# Local bin
-[ -f "$HOME/.local/bin/env" ] && source "$HOME/.local/bin/env"
-# OpenCode
-export PATH="$HOME/.opencode/bin:$PATH"
+# ─────────────────────────────────────────────
+# macOS ls Colors
+# ─────────────────────────────────────────────
 
-# Antigravity
-export PATH="$HOME/.antigravity/antigravity/bin:$PATH"
+# Use Catppuccin's ANSI palette while keeping all backgrounds
+# transparent. This avoids colored blocks on writable directories.
+export CLICOLOR=1
+export LSCOLORS="exgxfxdxcxexexbxbxgxbx"
 
-# Bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-[ -s "$HOME/.oh-my-zsh/completions/_bun" ] && source "$HOME/.oh-my-zsh/completions/_bun"
+# ─────────────────────────────────────────────
+# Starship
+# ─────────────────────────────────────────────
 
-[ -f ~/.fzf.zsh ] && source ~/.fzf.zsh
+command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
 
-# wrk shell integration
-#source /Users/alansynn/.local/bin/wrk shell zsh
-function wrk() {
-    local target
-    target=$(/Users/alansynn/.local/bin/wrk "$@")
-    if [ -d "$target" ]; then
-        cd "$target"
-    elif [ -n "$target" ]; then
-        echo "$target"
+# >>> mamba initialize >>>
+{{- if $brew }}
+export MAMBA_EXE='{{ $brew }}/bin/mamba';
+{{- else }}
+export MAMBA_EXE="${MAMBA_EXE:-$HOME/.local/bin/micromamba}";
+{{- end }}
+export MAMBA_ROOT_PREFIX="${MAMBA_ROOT_PREFIX:-$HOME/.local/share/mamba}";
+if [ -x "$MAMBA_EXE" ]; then
+  __mamba_setup="$("$MAMBA_EXE" shell hook --shell zsh --root-prefix "$MAMBA_ROOT_PREFIX" 2> /dev/null)"
+  if [ $? -eq 0 ]; then
+      eval "$__mamba_setup"
+  else
+      alias mamba="$MAMBA_EXE"  # Fallback on help from mamba activate
+  fi
+  unset __mamba_setup
+fi
+# <<< mamba initialize <<<
+
+# PATH order (deno, brew sbin/bin, bun, ~/.local/bin, then the system) after the hooks above.
+[ -r "$HOME/.config/shell/env.sh" ] && . "$HOME/.config/shell/env.sh"
+
+[ -r "$HOME/.config/shell/interactive.sh" ] && . "$HOME/.config/shell/interactive.sh"
+{{- if eq .chezmoi.os "darwin" }}
+
+# --- cache + agent transcripts: auto-prune once per day ---
+# brew uses native TTL (scrub >1 day old). uv/npm/bun/pip have no native
+# max-age flag, so they're pruned via this once-daily login hook (bg, non-blocking).
+# uv uses `prune` (keeps actively-installed cache, drops stale) -- nuking it daily
+# would kill uv's main speed benefit. npm/bun/pip are cleared fully (cheap rebuild).
+# Codex/Orca rollout transcripts grow unbounded via context-compaction snapshots
+# (~27MB each, 100s per long session). Prune rollouts older than 14 days; anything
+# touched in the last 14 days is treated as active and kept.
+# Runs at most once per day: the stamp lives in ~/Library/Caches (survives reboot,
+# unlike /tmp) and is only written after the whole pass completes, so a crashed
+# run retries on the next shell. An mkdir lock keeps parallel login shells from
+# spawning duplicate prunes. `null_glob` makes unmatched globs expand to nothing
+# instead of aborting the command with "no matches found" on stderr (which
+# 2>/dev/null cannot suppress, since globbing happens before redirection is set
+# up) -- this also revives rm lines that silently no-op'd on empty dirs.
+export HOMEBREW_CLEANUP_MAX_AGE_DAYS=1
+export HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS=1
+_cache_prune_stamp="$HOME/Library/Caches/.cache-pruned-$(date +%Y%m%d 2>/dev/null)"
+if [ -n "$_cache_prune_stamp" ] && [ ! -f "$_cache_prune_stamp" ]; then
+  (
+    ! mkdir "$_cache_prune_stamp.lock" 2>/dev/null && exit 0  # atomic single-instance lock
+    setopt null_glob
+    # sweep stamps/locks older than a day (locks share the stamp name prefix)
+    find "$HOME/Library/Caches" -maxdepth 1 -name '.cache-pruned-*' -mtime +1 \
+      -exec rm -rf {} + 2>/dev/null
+    command -v uv   >/dev/null 2>&1 && uv cache prune                 >/dev/null 2>&1
+    command -v npm  >/dev/null 2>&1 && npm cache clean --force        >/dev/null 2>&1
+    rm -rf ~/.bun/install/cache/* ~/Library/Caches/bun/*              >/dev/null 2>&1
+    command -v pip  >/dev/null 2>&1 && pip cache purge                >/dev/null 2>&1
+    # codex (standalone) + orca embedded-codex: drop rollout transcripts >14d old
+    find "$HOME/.codex/sessions" \
+         "$HOME/Library/Application Support/orca/codex-runtime-home/home/sessions" \
+         -name 'rollout-*.jsonl' -mtime +14 -delete 2>/dev/null
+    find "$HOME/.codex/sessions" \
+         "$HOME/Library/Application Support/orca/codex-runtime-home/home/sessions" \
+         -type d -empty -delete 2>/dev/null
+    # codex/orca debug-log sqlite: delete rows >14d AND vacuum to reclaim
+    # slack (the file bloats from insert/delete churn even when data is tiny).
+    # no native codex log-rotation exists, so this SQL rotation does the job.
+    for _codex_db in "$HOME/.codex/logs_2.sqlite" \
+         "$HOME/Library/Application Support/orca/codex-runtime-home/home/logs_2.sqlite"; do
+      [ -f "$_codex_db" ] || continue
+      sqlite3 "$_codex_db" "DELETE FROM logs WHERE ts < strftime('%s','now','-14 days');" 2>/dev/null
+      sqlite3 "$_codex_db" "VACUUM;" 2>/dev/null  # best-effort: skips if locked
+    done
+    unset _codex_db
+    # claude code: drop session transcripts >14d old. the active session is
+    # always <14d so it's protected; no native retention exists.
+    find "$HOME/.claude/projects" -name '*.jsonl' -mtime +14 -delete 2>/dev/null
+    find "$HOME/.claude/projects" -type d -empty -delete 2>/dev/null
+    # cargo: clear extracted crate source + downloaded .crate cache (rebuilt on
+    # next build). keep registry/index (speeds resolution). no native TTL.
+    rm -rf "$HOME/.cargo/registry/src/"* "$HOME/.cargo/registry/cache/"* 2>/dev/null
+    # vscode: prune only while VSCode is closed (deleting cache under a running
+    # instance races its cache index). logs keep a 3-day tail for debugging.
+    if ! pgrep -x Code >/dev/null 2>&1; then
+      rm -rf "$HOME/Library/Application Support/Code/CachedExtensionVSIXs/"* \
+            "$HOME/Library/Application Support/Code/Cache/"* \
+            "$HOME/Library/Application Support/Code/CachedData/"* \
+            "$HOME/Library/Application Support/Code/GPUCache/"* 2>/dev/null
+      find "$HOME/Library/Application Support/Code/logs" -mindepth 1 -mtime +3 -delete 2>/dev/null
     fi
-}
+    # rustup cleans its own downloads/tmp -- nothing to do.
+    # pip / chrome / node-gyp / adobe / app-updater caches: no native TTL,
+    # rebuilt on demand, clear fully (best-effort). chrome caches only while
+    # chrome is fully closed -- headless instances count too ("Google Chrome H").
+    if ! pgrep -x "Google Chrome" >/dev/null 2>&1 && \
+       ! pgrep -x "Google Chrome H" >/dev/null 2>&1; then
+      rm -rf "$HOME/Library/Caches/Google/"* \
+            "$HOME/Library/Caches/node-gyp/"* 2>/dev/null
+    fi
+    rm -rf "$HOME/Library/Caches/pip/"* \
+          "$HOME/Library/Caches/Adobe/"* \
+          "$HOME/Library/Caches/beepertexts-updater/"* \
+          "$HOME/Library/Caches/orca-updater/"* \
+          "$HOME/Library/Caches/com.tinyspeck.slackmacgap.ShipIt/"* 2>/dev/null
+    # docker desktop installer cache (docker unused); app kept per user pref.
+    rm -rf "$HOME/Library/Application Support/com.docker.install/"* 2>/dev/null
+    # mamba/conda: drop orphan package cache only (envs/ kept intact).
+    command -v mamba >/dev/null 2>&1 && \
+      MAMBA_ROOT_PREFIX="$HOME/.local/share/mamba" mamba clean --all -y >/dev/null 2>&1
+    # system/app logs >7d (apps regenerate; no re-download cost).
+    find "$HOME/Library/Logs" -type f -mtime +7 -delete 2>/dev/null
+    find "$HOME/Library/Logs" -type d -empty -delete 2>/dev/null
+    # macOS gatekeeper leak: Chrome (etc.) code_sign_clone temp copies pile up
+    # in /private/var/folders (CoW clones, partial real reclaim). clear stale ones.
+    find /private/var/folders -maxdepth 4 -type d -name 'code_sign_clone.*' \
+      -mtime +1 -delete 2>/dev/null
+    touch "$_cache_prune_stamp" 2>/dev/null  # stamp only after the full pass
+    rmdir "$_cache_prune_stamp.lock" 2>/dev/null
+  ) &!
+fi
+unset _cache_prune_stamp
+{{- end }}
 
-
-# The next line updates PATH for the Google Cloud SDK.
-if [ -f '/Users/alansynn/Downloads/google-cloud-sdk/path.zsh.inc' ]; then . '/Users/alansynn/Downloads/google-cloud-sdk/path.zsh.inc'; fi
-
-# The next line enables shell command completion for gcloud.
-if [ -f '/Users/alansynn/Downloads/google-cloud-sdk/completion.zsh.inc' ]; then . '/Users/alansynn/Downloads/google-cloud-sdk/completion.zsh.inc'; fi
+[ -r "$HOME/.config/shell/local-interactive.sh" ] && . "$HOME/.config/shell/local-interactive.sh"
+true

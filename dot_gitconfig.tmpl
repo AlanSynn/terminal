@@ -1,12 +1,17 @@
+{{- $signPub := joinPath .chezmoi.homeDir ".ssh/id_ed25519.pub" -}}
+{{- $gh := lookPath "gh" -}}
 # Git Configuration - Managed by Chezmoi
 # Alan Synn <alan@alansynn.com>
 
 [user]
 	name = Alan Synn
 	email = alan@alansynn.com
-	signingkey = ECDC784FF349B8B5
-    # signingkey = {{ onepasswordRead "op://Personal/gpg-signing-key/key-id" }}
+{{- if stat $signPub }}
+	signingkey = {{ $signPub }}
+{{- end }}
 
+# Plaintext store kept for non-GitHub remotes (e.g. Overleaf) until they move to a keychain
+# helper; GitHub goes through gh below.
 [credential]
     helper = store
 
@@ -93,3 +98,21 @@
     st = status
     last = log -1 HEAD
     visual = !gitk
+{{- if stat $signPub }}
+# SSH commit signing, enabled only where the signing key exists (a fresh machine without
+# the key would otherwise fail every commit). Re-run `chezmoi apply` after restoring it.
+[gpg]
+	format = ssh
+[commit]
+	gpgsign = true
+[gpg "ssh"]
+	allowedSignersFile = {{ joinPath .chezmoi.homeDir ".ssh/allowed_signers" }}
+{{- end }}
+{{- if $gh }}
+[credential "https://github.com"]
+	helper = 
+	helper = !{{ $gh }} auth git-credential
+[credential "https://gist.github.com"]
+	helper = 
+	helper = !{{ $gh }} auth git-credential
+{{- end }}

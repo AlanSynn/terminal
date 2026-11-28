@@ -1,0 +1,5 @@
+# ~/.bash_profile - managed by workstation-bootstrap (chezmoi).
+# Login shells read this instead of ~/.bashrc; everything lives in ~/.bashrc.
+if [ -f "$HOME/.bashrc" ]; then
+    . "$HOME/.bashrc"
+fi

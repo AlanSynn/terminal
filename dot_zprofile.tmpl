@@ -1,0 +1,7 @@
+{{- $brew := includeTemplate "brew-prefix" . | trim -}}
+# ~/.zprofile - managed by workstation-bootstrap (chezmoi).
+# Login shells: /etc/zprofile (macOS path_helper) has just reordered PATH.
+{{- if $brew }}
+eval "$({{ $brew }}/bin/brew shellenv zsh)"
+{{- end }}
+[ -r "$HOME/.config/shell/env.sh" ] && . "$HOME/.config/shell/env.sh"

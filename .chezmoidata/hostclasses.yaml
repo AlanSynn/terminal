@@ -1,0 +1,42 @@
+# Per-host-class behavior. Values preserve what each kind of machine runs today
+# (laptop-mac = the source Mac, cluster = the PACE account, 2026-11-27).
+# Unifying them is a deliberate user decision, see docs/environment-architecture.md.
+hostclasses:
+  laptop-mac:
+    ohmyzsh: true          # zsh + oh-my-zsh + starship
+    orca: true             # Orca desktop app injects agent hooks/plugins here
+    tmux:
+      new_window_key: "M-c"
+      kill_pane_key: "M-k"
+      clipboard: "pbcopy"
+      window_text_name: false        # catppuccin default window text
+      status_modules: ["application", "cpu", "ram", "session", "uptime", "battery"]
+      session_plugins: false         # resurrect/continuum declared on the Mac but never installed
+  laptop-ubuntu:
+    ohmyzsh: true
+    orca: false
+    tmux:
+      new_window_key: "M-c"
+      kill_pane_key: "M-k"
+      clipboard: "osc52"
+      window_text_name: false
+      status_modules: ["application", "session", "uptime"]
+      session_plugins: false
+  cluster:
+    ohmyzsh: false         # clusters stay on the site's bash login shell
+    orca: false
+    tmux:
+      new_window_key: "M-n"
+      kill_pane_key: "M-c"
+      clipboard: "osc52"
+      window_text_name: true         # " #W": agents keep overwriting pane titles
+      status_modules: ["session", "host", "date_time"]
+      session_plugins: true
+
+# Cluster site overlays. Paths are derived at runtime ($HOME/scratch, $USER), never hard-coded here.
+sites:
+  generic:
+    scratch_link: ""                 # no cache redirection
+  pace-phoenix:
+    scratch_link: "scratch"          # ~/scratch -> /storage/scratch1/<n>/$USER (created by PACE)
+    scratch_fstypes: ["lustre", "nfs"]

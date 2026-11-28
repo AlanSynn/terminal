@@ -1,6 +1,8 @@
 # Repo/support files not applied to home
 README.md
+AGENTS.md
 masterplan.md
+install.sh
 bootstrap.sh
 Justfile
 packages/
@@ -8,8 +10,10 @@ backup/
 scripts/
 docs/
 inventories/
+legacy/
 test/
 .omx/
+.omc/
 .git/
 .gitignore
 .gitattributes
@@ -29,20 +33,54 @@ private_dot_config/github-copilot/apps.json
 private_dot_gnupg/private-keys-v1.d/
 private_dot_ssh/private-keys/
 private_Library/
+.config/secrets
+.config/secrets/**
+.config/terminal-private
+.config/terminal-private/**
 
 {{- if ne .chezmoi.os "darwin" }}
 .chezmoiscripts/run_once_*macos*.sh.tmpl
+Library
+Library/**
 {{- end }}
 {{- if ne .chezmoi.os "linux" }}
 .chezmoiscripts/run_once_*linux*.sh.tmpl
 {{- end }}
 
-# Current-Mac terminal parity: do not introduce absent optional CLI configs by default
-private_dot_config/llm/
-private_dot_config/opencode/
-.config/opencode/
-.config/llm/
+{{- $hc := includeTemplate "hostclass" . | trim }}
+{{- $cls := index .hostclasses $hc }}
 
-{{- if eq .chezmoi.os "darwin" }}
+# Host class: {{ $hc }}
+{{- if not $cls.ohmyzsh }}
+# Clusters keep the site's bash login shell: zsh files and oh-my-zsh are not installed.
 .zshenv
+.zprofile
+.zshrc
+.oh-my-zsh
+.oh-my-zsh/**
+{{- end }}
+{{- if ne $hc "cluster" }}
+# bash rc files are owned here only on clusters; laptops keep the OS/installer defaults.
+.bashrc
+.bash_profile
+.config/shell/cache-ensure.sh
+.config/shell/ssh-agent.sh
+{{- end }}
+{{- if eq $hc "cluster" }}
+# Laptop-only desktop configuration and background jobs.
+.config/ghostty
+.config/ghostty/**
+.local/bin/glm-latest-sync
+{{- end }}
+
+# Symlink guard. chezmoi replaces a symlinked directory with a real directory when it
+# manages anything below it, which on quota-limited cluster homes (PACE links ~/.local,
+# ~/.vim, ~/.pi, ~/.cache to project or scratch storage) would cut the link. Any of these
+# top-level directories that is a symlink on this machine is left entirely alone.
+{{- range $d := list ".local" ".pi" ".vim" ".cache" ".claude" ".codex" ".config" ".tmux" ".ssh" ".gnupg" ".oh-my-zsh" ".bun" ".cargo" }}
+{{-   $st := lstat (joinPath $.chezmoi.destDir $d) }}
+{{-   if and $st (eq $st.type "symlink") }}
+{{ $d }}
+{{ $d }}/**
+{{-   end }}
 {{- end }}

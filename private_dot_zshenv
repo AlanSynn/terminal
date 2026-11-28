@@ -1,0 +1,5 @@
+# ~/.zshenv - managed by workstation-bootstrap (chezmoi).
+# Every zsh reads this, including `zsh -c` from agents and scripts, so it only loads the
+# shared silent environment. Secrets come from ~/.config/secrets/env (0600, unmanaged),
+# never from this file.
+[ -r "$HOME/.config/shell/env.sh" ] && . "$HOME/.config/shell/env.sh"
