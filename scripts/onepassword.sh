@@ -7,9 +7,10 @@
 #   scripts/onepassword.sh github-key      create (once) an Ed25519 "GitHub SSH (workstation)"
 #       key in 1Password, write its public half to ~/.ssh/github-1password.pub and register it
 #       on GitHub as an authentication key (needs gh scope admin:public_key)
-#   scripts/onepassword.sh store-secrets   copy each secret in ~/.config/secrets/env that has
-#       no 1Password item yet into one (API Credential), and record op:// references in the
-#       private layer's secrets.refs (committed and pushed there, never here)
+#   scripts/onepassword.sh store-secrets   copy each secret export (name containing KEY, TOKEN,
+#       SECRET or PASS) from ~/.config/secrets/env, or from ~/.zshenv before `just secrets-migrate`,
+#       that has no 1Password item yet into one (API Credential), and record op:// references
+#       in the private layer's secrets.refs (committed and pushed there, never here)
 #
 # Needs, once, in the 1Password app: Settings > Developer > "Integrate with 1Password CLI"
 # (and "Use the SSH agent" for github-key).
@@ -86,8 +87,10 @@ cmd_github_key() {
   fi
   if [[ -S "$AGENT_SOCK" ]]; then
     local out
-    out="$(ssh -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityFile="$PUB_FILE" -o IdentityAgent="$AGENT_SOCK" \
-         -T git@github.com 2>&1 || true)"
+    # The macOS socket path contains a space, which ssh's -o IdentityAgent=PATH cannot take;
+    # hand it over through SSH_AUTH_SOCK instead.
+    out="$(SSH_AUTH_SOCK="$AGENT_SOCK" ssh -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityFile="$PUB_FILE" \
+         -o IdentityAgent=SSH_AUTH_SOCK -T git@github.com 2>&1 || true)"
     if [[ "$out" == *"successfully authenticated"* ]]; then
       success "GitHub SSH works through the 1Password agent"
     else
@@ -100,13 +103,17 @@ cmd_github_key() {
 
 cmd_store_secrets() {
   need_op
-  [[ -f "$SECRETS_FILE" ]] || die "no ${SECRETS_FILE/#$HOME/~} (run 'just secrets-migrate' first)"
+  local src="$SECRETS_FILE"
+  [[ -f "$src" ]] || src="$HOME/.zshenv"
+  [[ -f "$src" ]] || die "no ${SECRETS_FILE/#$HOME/~} or ~/.zshenv to read secrets from"
   [[ -d "$WB_PRIVATE_DIR/.git" ]] || die "no private layer clone at ${WB_PRIVATE_DIR/#$HOME/~} (run 'just private' first)"
+  info "reading secret exports from ${src/#$HOME/~} (names only are shown)"
   local names name created=0
-  names="$(grep -Eo '^[[:space:]]*export[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=' "$SECRETS_FILE" | sed -E 's/^[[:space:]]*export[[:space:]]+//; s/=$//')"
+  names="$(grep -Eo '^[[:space:]]*export[[:space:]]+[A-Za-z_][A-Za-z0-9_]*(KEY|TOKEN|SECRET|PASS)[A-Za-z0-9_]*=' "$src" \
+    | sed -E 's/^[[:space:]]*export[[:space:]]+//; s/=$//' | sort -u)"
   for name in $names; do
     # Aliases such as ZAI_API_KEY="${Z_AI_API_KEY}" are rebuilt by secrets.sh; skip them.
-    if grep -Eq "^[[:space:]]*export[[:space:]]+$name=\"?\\\$\\{" "$SECRETS_FILE"; then continue; fi
+    if grep -Eq "^[[:space:]]*export[[:space:]]+$name=\"?\\\$\\{" "$src"; then continue; fi
     if [[ -f "$REFS_FILE" ]] && grep -q "^$name=" "$REFS_FILE"; then
       info "$name already has a 1Password reference"
       continue
@@ -115,11 +122,11 @@ cmd_store_secrets() {
     if ! op item get "$title" ${VAULT_ARGS[@]+"${VAULT_ARGS[@]}"} >/dev/null 2>&1; then
       # The value goes from the secrets file to op on stdin, inside a JSON template.
       op item template get "API Credential" --format json \
-        | WB_SECRET_NAME="$name" WB_ITEM_TITLE="$title" python3 -c '
+        | WB_SECRET_NAME="$name" WB_ITEM_TITLE="$title" WB_SECRET_SRC="$src" python3 -c '
 import json, os, re, shlex, sys
 name, title = os.environ["WB_SECRET_NAME"], os.environ["WB_ITEM_TITLE"]
 value = None
-for line in open(os.path.expanduser("~/.config/secrets/env")):
+for line in open(os.environ["WB_SECRET_SRC"]):
     m = re.match(r"\s*export\s+" + re.escape(name) + r"=(.*)$", line.rstrip("\n"))
     if m:
         parts = shlex.split(m.group(1))

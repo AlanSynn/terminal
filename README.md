@@ -201,7 +201,7 @@ just secrets-push my-cluster   # 클러스터로 복사 (umask 077; ssh 별칭)
 ```bash
 just op-status              # CLI 연동, SSH agent, GitHub 키, 비밀값 참조 상태
 just op-github-key          # GitHub SSH 키를 1Password 안에 생성(한 번)하고 GitHub에 등록 (gh scope admin:public_key 필요)
-just op-store-secrets       # ~/.config/secrets/env의 키를 1Password 항목으로 저장하고 op:// 참조를 비공개 계층에 기록
+just op-store-secrets       # 비밀값(~/.config/secrets/env, 이전 단계면 ~/.zshenv)을 1Password Personal 볼트 항목으로 저장하고 op:// 참조를 비공개 계층에 기록
 ```
 
 새 랩탑 순서: 한 줄 설치 → 1Password 앱 로그인(위 두 설정) → `just op-github-key` (공개 키 파일만 씀) → `just private` → `just secrets-pull` → `chezmoi apply`.
