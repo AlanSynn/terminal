@@ -83,5 +83,20 @@ secret_reason() {
     printf 'credential-json-field'
     return 0
   fi
+  # Z.AI keys (32 hex, dot, 16 alphanumerics), e.g. the one formerly in ~/.zshenv.
+  if LC_ALL=C grep -Eq '[A-Fa-f0-9]{32}\.[A-Za-z0-9]{16}' "$file"; then
+    printf 'zai-api-key'
+    return 0
+  fi
+  # A literal bearer token (an env reference such as ${TOKEN} is fine).
+  if LC_ALL=C grep -Eq 'Bearer[[:space:]]+[A-Za-z0-9._~+/=-]{20,}' "$file"; then
+    printf 'literal-bearer-token'
+    return 0
+  fi
+  # JSON password/key fields with a literal value (not ${VAR}, {env:VAR} or !command).
+  if LC_ALL=C grep -Eq '"([A-Za-z_]*[Pp]assword|api[_-]?[Kk]ey|apiKey|[A-Z_]*API_KEY)"[[:space:]]*:[[:space:]]*"[^"$!{][^"]{11,}"' "$file"; then
+    printf 'literal-credential-field'
+    return 0
+  fi
   return 1
 }
