@@ -1,0 +1,8 @@
+{{- /* The private layer's data.json (AlanSynn/terminal-private, cloned by `just private`) as
+       JSON text, or {} when it is absent. Use: includeTemplate "private-data" . | fromJson */ -}}
+{{- $f := joinPath .chezmoi.homeDir ".config/terminal-private/data.json" -}}
+{{- if stat $f -}}
+{{-   include $f | trim -}}
+{{- else -}}
+{}
+{{- end -}}

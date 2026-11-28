@@ -1,6 +1,7 @@
 {{- $isMac := eq .chezmoi.os "darwin" -}}
-Include configs/gatech/*
-Include configs/personal/*
+# Host aliases, users and addresses live in the private layer (AlanSynn/terminal-private,
+# cloned by `just private`); the glob matches nothing until it is there.
+Include ~/.config/terminal-private/ssh/*.conf
 
 ### Default for all ###
 Host github
@@ -8,6 +9,14 @@ Host github
     User git
     IdentityFile ~/.ssh/id_ed25519
     Ciphers +aes256-cbc,aes192-cbc,aes128-cbc
+{{- if $isMac }}
+
+# GitHub: the 1Password SSH agent's key when it is set up (`just op-github-key` writes its
+# public half), else the on-disk key. Listing IdentityFile replaces ssh's default key list.
+Host github.com
+    IdentityFile ~/.ssh/github-1password.pub
+    IdentityFile ~/.ssh/id_ed25519
+{{- end }}
 
 Host *
     ServerAliveInterval 120
