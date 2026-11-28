@@ -135,7 +135,7 @@ PY
       success "pi mcp.json now reads \${Z_AI_API_KEY} (backup: $BACKUP_DIR/pi-mcp.json)"
     fi
   fi
-  [[ "$moved" == "1" ]] && info "~/.zshenv itself is replaced by the managed one on the next chezmoi apply"
+  [[ "$moved" == "1" ]] && info "the managed ~/.zshenv replaces this one on the next chezmoi apply"
   return 0
 }
 

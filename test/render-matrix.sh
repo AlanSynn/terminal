@@ -19,8 +19,8 @@ EXTERNALS="${WB_RENDER_EXTERNALS:-1}"
 work="$(mktemp -d "${TMPDIR:-/tmp}/wb-render-matrix.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 cache="$work/cache"   # shared external download cache across classes
-failures=0
-fail() { error "$1"; failures=$((failures + 1)); }
+# render runs inside $(...), so failures are counted in a file a subshell can append to.
+fail() { error "$1"; printf '%s\n' "$1" >> "$work/failures"; }
 pyjson() { python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$1"; }
 
 render() {  # name data-json [pre-hook]
@@ -29,6 +29,7 @@ render() {  # name data-json [pre-hook]
   : > "$work/$name-cfg/chezmoi.toml"
   if [[ -n "${3:-}" ]]; then "$3" "$home"; fi
   local -a excl=(--exclude scripts)
+  # shellcheck disable=SC2054  # one chezmoi argument: a comma-separated list
   [[ "$EXTERNALS" == "1" ]] || excl=(--exclude scripts,externals)
   # Remove any inherited secret-bearing env so rendered files cannot pick values up.
   # HOME must be the temp home too: templates use .chezmoi.homeDir, which follows $HOME,
@@ -192,7 +193,8 @@ if home="$(render cluster-pace "$data" pace_symlinks)"; then
   if grep -rIl --exclude-dir=plugins --exclude-dir=pack -E 'orca-agent-hook|ORCA_AGENT_HOOK' "$home" 2>/dev/null | head -1 | grep -q .; then
     fail "cluster-pace: Orca artifacts rendered on a cluster"
   fi
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d=={} or "pace" not in d or True' "$home/.config/coresearch/skills.json"
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if "pace" not in d else 1)' "$home/.config/coresearch/skills.json" \
+    || fail "cluster-pace: a private skill is listed although its repo is not cloned on this cluster"
   grep -q 'DISABLE_AUTOUPDATER' "$home/.claude/settings.json" || fail "cluster-pace: Claude auto-update should be off on shared homes"
   grep -q 'check_for_update_on_startup = false' "$home/.codex/config.toml" || fail "cluster-pace: Codex update check should be off"
   check_tmux_vim cluster-pace "$home"
@@ -207,6 +209,8 @@ if home="$(render cluster-generic "$data")"; then
   success "cluster (generic) rendered"
 fi
 
+failures=0
+if [[ -f "$work/failures" ]]; then failures="$(wc -l < "$work/failures" | tr -d ' ')"; fi
 if [[ "$failures" -gt 0 ]]; then
   die "render matrix failed with $failures problem(s)"
 fi
