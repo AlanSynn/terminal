@@ -1,0 +1,53 @@
+# ~/.config/ghostty/config.ghostty - managed by workstation-bootstrap (chezmoi).
+# Ghostty also reads ~/Library/Application Support/com.mitchellh.ghostty/config.ghostty on
+# macOS, and that file wins when both exist; keep only this one.
+
+
+# ─────────────────────────────────────────────
+# Theme
+# ─────────────────────────────────────────────
+
+# Use the exact Catppuccin Latte theme from the upstream port.
+theme = catppuccin-latte.conf
+
+# Keep the terminal fully opaque for crisp text rendering.
+background-opacity = 1
+
+
+# ─────────────────────────────────────────────
+# Font
+# ─────────────────────────────────────────────
+
+# Ghostty's default font is optimized for terminal readability.
+font-family = "JetBrains Mono"
+
+# Explicit Korean/CJK fallback to avoid unpredictable system fallbacks.
+font-family = "Noto Sans Mono CJK KR"
+
+font-size = 15
+
+
+# ─────────────────────────────────────────────
+# Window
+# ─────────────────────────────────────────────
+
+window-save-state = always
+
+window-width = 110
+window-height = 30
+
+window-padding-x = 12
+window-padding-y = 10
+window-padding-balance = true
+
+# Blend the native macOS titlebar into the terminal background.
+macos-titlebar-style = transparent
+macos-window-buttons = visible
+
+
+# ─────────────────────────────────────────────
+# Interaction
+# ─────────────────────────────────────────────
+
+cursor-style-blink = false
+mouse-hide-while-typing = true

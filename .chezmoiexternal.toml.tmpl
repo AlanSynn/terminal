@@ -1,0 +1,66 @@
+{{- $hc := includeTemplate "hostclass" . | trim -}}
+{{- $cls := index .hostclasses $hc -}}
+# External dependencies. Archives are pinned to the commits the source Mac and PACE run
+# (see .chezmoidata/pins.yaml); refresh deliberately after testing.
+
+{{- if $cls.ohmyzsh }}
+# oh-my-zsh updates itself as a git checkout (that is how the Mac runs it), so it is cloned
+# when missing and otherwise left to its own updater: refreshPeriod 0 never pulls.
+[".oh-my-zsh"]
+    type = "git-repo"
+    url = "https://github.com/ohmyzsh/ohmyzsh.git"
+    refreshPeriod = "0"
+    clone.args = ["--depth", "1"]
+
+[".oh-my-zsh/custom/plugins/zsh-syntax-highlighting"]
+    type = "git-repo"
+    url = "https://github.com/zsh-users/zsh-syntax-highlighting.git"
+    refreshPeriod = "0"
+    clone.args = ["--depth", "1"]
+
+[".oh-my-zsh/custom/plugins/zsh-autosuggestions"]
+    type = "git-repo"
+    url = "https://github.com/zsh-users/zsh-autosuggestions.git"
+    refreshPeriod = "0"
+    clone.args = ["--depth", "1"]
+{{- end }}
+
+# tmux plugins, loaded directly from ~/.tmux.conf (no TPM, no `prefix + I`).
+[".config/tmux/plugins/catppuccin/tmux"]
+    type = "archive"
+    url = "https://github.com/catppuccin/tmux/archive/{{ .pins.catppuccin_tmux }}.tar.gz"
+    exact = false
+    stripComponents = 1
+    refreshPeriod = "0"
+
+[".config/tmux/plugins/tmux-sensible"]
+    type = "archive"
+    url = "https://github.com/tmux-plugins/tmux-sensible/archive/{{ .pins.tmux_sensible }}.tar.gz"
+    exact = false
+    stripComponents = 1
+    refreshPeriod = "0"
+{{- if $cls.tmux.session_plugins }}
+
+[".config/tmux/plugins/tmux-resurrect"]
+    type = "archive"
+    url = "https://github.com/tmux-plugins/tmux-resurrect/archive/{{ .pins.tmux_resurrect }}.tar.gz"
+    exact = false
+    stripComponents = 1
+    refreshPeriod = "0"
+
+[".config/tmux/plugins/tmux-continuum"]
+    type = "archive"
+    url = "https://github.com/tmux-plugins/tmux-continuum/archive/{{ .pins.tmux_continuum }}.tar.gz"
+    exact = false
+    stripComponents = 1
+    refreshPeriod = "0"
+{{- end }}
+
+# Catppuccin for Vim 8.2+/Neovim as a native package. ~/.config/vim is used instead of
+# ~/.vim because cluster homes may link ~/.vim to project storage (see .chezmoiignore).
+[".config/vim/pack/themes/start/catppuccin"]
+    type = "archive"
+    url = "https://github.com/catppuccin/vim/archive/{{ .pins.catppuccin_vim }}.tar.gz"
+    exact = false
+    stripComponents = 1
+    refreshPeriod = "0"

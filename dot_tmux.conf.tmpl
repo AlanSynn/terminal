@@ -1,0 +1,141 @@
+{{- $hc := includeTemplate "hostclass" . | trim -}}
+{{- $t := (index .hostclasses $hc).tmux -}}
+# ~/.tmux.conf - managed by workstation-bootstrap (chezmoi); host class: {{ $hc }}.
+# One template for the Mac and PACE configs (2026-07 / 2026-11): Alt-key bindings without
+# a prefix, Catppuccin Latte. Per-host differences (bindings, status modules, session
+# plugins, clipboard) live in .chezmoidata/hostclasses.yaml. Plugins are pinned chezmoi
+# externals in ~/.config/tmux/plugins and are loaded directly (no TPM, no `prefix + I`).
+unbind-key -a -T root
+
+# Pane borders
+set -g pane-border-lines "double"
+
+# Window/pane numbering starts from 1
+set -g base-index 1
+setw -g pane-base-index 1
+set -g renumber-windows on
+
+# Vi-style mode keys (copy-mode, etc.)
+setw -g mode-keys vi
+
+# Enable mouse support
+set -g mouse on
+
+# No ESC delay
+set -s escape-time 0
+
+# Scrollback history
+set -g history-limit 2000
+
+# Reload config: Alt(Option)+r
+bind -n M-r source-file ~/.tmux.conf \; display "Config reloaded!"
+
+# Session/window tree: Alt(Option)+s
+bind -n M-s choose-tree -s
+
+# Fast window switch: Alt(Option)+1..9
+bind -n M-1 select-window -t 1
+bind -n M-2 select-window -t 2
+bind -n M-3 select-window -t 3
+bind -n M-4 select-window -t 4
+bind -n M-5 select-window -t 5
+bind -n M-6 select-window -t 6
+bind -n M-7 select-window -t 7
+bind -n M-8 select-window -t 8
+bind -n M-9 select-window -t 9
+
+# Pane navigation: Alt(Option)+Arrow keys
+bind -n M-Left  select-pane -L
+bind -n M-Right select-pane -R
+bind -n M-Up    select-pane -U
+bind -n M-Down  select-pane -D
+
+# Pane resizing: Alt(Option)+Shift+Arrow keys
+bind -n M-S-Left  resize-pane -L 5
+bind -n M-S-Right resize-pane -R 5
+bind -n M-S-Up    resize-pane -U 3
+bind -n M-S-Down  resize-pane -D 3
+
+# Splits
+bind -n M-h split-window -v   # Alt(Option)+h - horizontal split (top/bottom)
+bind -n M-v split-window -h   # Alt(Option)+v - vertical split (left/right)
+
+# Windows
+bind -n {{ $t.new_window_key }} new-window       # new window
+bind -n {{ $t.kill_pane_key }} kill-pane        # close current pane
+bind -n M-q kill-window       # Alt(Option)+q - close current window
+bind -n M-d detach            # Alt(Option)+d - detach from session
+bind -n M-Q confirm-before -p "Kill entire session? (y/n)" kill-session
+
+# Copy-mode (vi)
+bind -T copy-mode-vi v send -X begin-selection
+{{- if eq $t.clipboard "pbcopy" }}
+# macOS: copy to system clipboard
+bind -T copy-mode-vi y send -X copy-pipe-and-cancel "pbcopy"
+{{- else }}
+# Copy to the local clipboard through OSC 52 (works over ssh in Ghostty and most terminals)
+set -s set-clipboard on
+bind -T copy-mode-vi y send -X copy-selection-and-cancel
+{{- end }}
+
+# Search
+bind -n M-/ copy-mode \; command-prompt -p "(search down)" "send -X search-forward '%%%'"
+bind -n M-? copy-mode \; command-prompt -p "(search up)"   "send -X search-backward '%%%'"
+
+# Theme
+set -g @catppuccin_flavor 'latte'
+set -g @catppuccin_window_status_style "rounded"
+{{- if $t.window_text_name }}
+
+# Show window name (#W) instead of pane title (#T).
+# Running apps (claude/codex/pi etc.) keep overwriting the pane title via
+# OSC escape codes, which made manual window renames invisible.
+set -g @catppuccin_window_text " #W"
+set -g @catppuccin_window_current_text " #W"
+{{- end }}
+{{- if has "host" $t.status_modules }}
+
+# Slim pill: short hostname (login node id)
+set -g @catppuccin_host_text " #h"
+{{- end }}
+{{- if has "date_time" $t.status_modules }}
+# Compact date/time: 11/06 15:05  (alternatives: " %a %H:%M" -> Fri 15:05, " %H:%M")
+set -g @catppuccin_date_time_text " %m/%d %H:%M"
+{{- end }}
+
+# Load catppuccin (catppuccin/tmux v2.3.0, pinned external)
+run ~/.config/tmux/plugins/catppuccin/tmux/catppuccin.tmux
+
+# Options to make tmux more pleasant
+set -g mouse on
+set -g default-terminal "tmux-256color"
+
+# Make the status line pretty and add some modules
+set -g status-right-length 100
+set -g status-left-length 100
+set -g status-left ""
+{{- range $i, $m := $t.status_modules }}
+{{-   $flag := "-ag" }}{{ if eq $i 0 }}{{ $flag = "-g" }}{{ end }}
+{{-   if has $m (list "cpu" "ram" "battery") }}
+set {{ $flag }}F status-right "#{E:@catppuccin_status_{{ $m }}}"
+{{-   else }}
+set {{ $flag }} status-right "#{E:@catppuccin_status_{{ $m }}}"
+{{-   end }}
+{{- end }}
+{{- if $t.session_plugins }}
+
+# Tmux continuum
+# Auto save/restore sessions
+set -g @continuum-restore 'on'
+set -g @continuum-save-interval '15'
+{{- end }}
+
+# Machine-local overrides (unmanaged)
+if-shell "test -f ~/.config/tmux/local.conf" "source-file ~/.config/tmux/local.conf"
+
+# Plugins last (continuum hooks into status-right, so it must run after it is set)
+run ~/.config/tmux/plugins/tmux-sensible/sensible.tmux
+{{- if $t.session_plugins }}
+run ~/.config/tmux/plugins/tmux-resurrect/resurrect.tmux
+run ~/.config/tmux/plugins/tmux-continuum/continuum.tmux
+{{- end }}
