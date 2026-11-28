@@ -1,81 +1,86 @@
-# workstation-bootstrap
+<div align="center">
 
-My terminal, dotfiles, tools and AI agents on any new machine, from one line.
+# terminal
+
+**My whole workstation from one line.**<br>
+Shell, dotfiles, tools and AI agents on macOS, Ubuntu and rootless HPC clusters.
+
+[![verify](https://github.com/AlanSynn/terminal/actions/workflows/verify.yml/badge.svg)](https://github.com/AlanSynn/terminal/actions/workflows/verify.yml)
+
+</div>
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/AlanSynn/terminal/main/get.sh)"
 ```
 
-Press **Enter** on the first screen. `p` previews, `c` customizes, `q` quits.
+Press <kbd>Enter</kbd> to set up everything for the detected machine, <kbd>p</kbd> to preview first, or
+<kbd>c</kbd> to choose another host class. A fresh Mac may ask to install the Command Line Tools; Ubuntu needs `git`
+and `python3`. Run the same line again at any time to update.
 
 ## What you get
 
-| | macOS laptop | Ubuntu laptop | Cluster (rootless) |
-| --- | --- | --- | --- |
-| Packages | Homebrew essentials | apt + pinned binaries | pinned binaries, no sudo |
-| Tools | git · gh · chezmoi · just · tmux · nvim · fzf · rg · starship · uv · micromamba | same | same |
-| Agents | Claude Code · Codex · opencode · pi + the [coresearch](https://github.com/AlanSynn/coresearch) harness | same | same, pinned |
+| | macOS laptop | Ubuntu laptop | Cluster account |
+| :-- | :-- | :-- | :-- |
+| Packages | Homebrew essentials | apt + pinned binaries | pinned binaries, no root |
+| Shell | zsh | zsh | the site's bash |
 | Apps | 1Password · Tailscale · Ghostty · Orca | Tailscale · Orca | – |
-| Settings | dotfiles · macOS preferences · Orca | dotfiles · Orca | dotfiles |
+| Desktop settings | macOS preferences · Orca | Orca | – |
 
-Repositories live in `~/Workspace`; this one is `~/Workspace/terminal`. The rest of the source Mac (App Store apps,
-VS Code extensions, extra formulae) is in `packages/Brewfile.apps`, installed only by `just apps`.
+Everywhere: chezmoi · just · gh · fzf · ripgrep · starship · uv · micromamba; git, tmux and Vim configured in
+Catppuccin Latte; Claude Code · Codex · opencode · pi with the [coresearch](https://github.com/AlanSynn/coresearch)
+harness. Repositories live in `~/Workspace`.
 
-## How it works
+## Day to day
 
-- **Safe to rerun.** The same line, or `just`, updates and reapplies. Files that would change are backed up first.
-- **You do only what needs a person.** Your password, a one-time 1Password setting (CLI integration and SSH agent),
-  a Tailscale login through GitHub, and agent logins. The closing summary lists what is left.
-- **Clusters come from the laptop.** `just cluster <ssh-alias>` sends the private data and runs the same setup there.
-- **The Mac is the source.** `just capture` copies its preferences, apps and Orca setup back into the repo.
+From `~/Workspace/terminal`:
 
-## Commands
+```bash
+just                # set up or update this machine
+just update         # also upgrade packages and fast-forward coresearch
+just preview        # show every step, change nothing
+just doctor         # check what a new shell sees
+just capture        # refresh the repo from this Mac
+just bump           # move every pin to its latest release
+just cluster HOST   # set up a cluster account over ssh
+```
 
-| | |
-| --- | --- |
-| `just` | set up or update this machine |
-| `just update` | also upgrade packages and fast-forward coresearch |
-| `just preview` | show every step, change nothing |
-| `just doctor` | check the tools a new login shell sees |
-| `just capture` | copy this Mac's state into the repo |
-| `just bump` | move every pin to its latest release |
-| `just tailscale` | join the tailnet |
-| `just orca-serve` · `just orca-pair HOST` | serve Orca over the tailnet · pair a client |
-| `just cluster HOST` | set up or update a cluster account |
-| `just verify` | run the repo checks |
+`just --list` shows the rest, grouped by task.
 
-`just list` shows the rest. Steps and details: [docs/operations.md](docs/operations.md).
+## How it stays reproducible
 
-## Versions
-
-Every download the repo makes itself is pinned with its published checksum in one file,
-[`packages/versions.json`](packages/versions.json). `just bump` moves them all to the latest release; commit, and
-every machine follows on its next run. Homebrew and apt stay current through `just update`.
+- **Pinned.** [`packages/versions.json`](packages/versions.json) pins binaries and apps with their published
+  checksums, plugins by commit and agent CLIs by version. `just bump` moves them all; every machine follows.
+- **Captured.** The source Mac is the reference: `just capture` refreshes its preferences, app list and Orca setup in
+  the repo and lists dotfiles that drifted. Extra apps stay optional in `packages/Brewfile.apps`.
+- **Checked.** CI renders every host class into an empty home and scans for secrets on each push; container tests
+  run the one-liner from scratch.
+- **Safe to rerun.** Steps converge, and dotfiles that would change are backed up first; if the backup fails,
+  nothing is applied.
 
 ## Public by design
 
-This repo is public so one `curl` can start it. Personal data never enters it, not even encrypted.
+The repo is public so one `curl` can start it, and the public setup works on its own. Personal pieces come from a
+private layer and 1Password when they are available:
 
-| Public repo | Private layer | Secrets |
-| --- | --- | --- |
-| scripts, dotfile templates, package lists, macOS preferences | ssh hosts, agent trust text, private repos, tailnet, Orca settings | API keys, filled from 1Password |
-| `AlanSynn/terminal` | `~/.config/terminal-private` | `~/.config/secrets/env` (0600) |
+| This repo | Private layer | Secrets |
+| :-- | :-- | :-- |
+| scripts, templates, package lists, preferences | ssh hosts, trust text, private skills, tailnet, Orca settings | API keys, filled from 1Password |
+| `AlanSynn/terminal` | `~/.config/terminal-private` | `~/.config/secrets/env` |
 
-`just verify` fails if a private value reaches a public file. See [docs/security.md](docs/security.md).
+Setup asks only for what needs a person: your password, a one-time 1Password setting, a Tailscale login through
+GitHub and agent logins. Warnings say what was skipped; the closing summary lists what is left.
 
 ## Layout
 
 ```text
-get.sh · install.sh · bootstrap.sh · Justfile    entry, menu, engine, commands
-home/        everything that lands in ~ (chezmoi source)
+get.sh  install.sh  bootstrap.sh  Justfile    entry · menu · engine · commands
+home/        dotfiles (chezmoi source)
 packages/    Brewfile · Brewfile.apps · apt.txt · versions.json · orca-plugins.txt
 scripts/     one script per job
 test/        checks
 backup/      external-drive backup manifest
-docs/        architecture · operations · security · backup · agent-environment
+docs/        design and reference
 ```
 
-## Docs
-
-[Architecture](docs/architecture.md) · [Operations](docs/operations.md) · [Security](docs/security.md) ·
-[Backup](docs/backup.md) · [Agent environment](docs/agent-environment.md) · [Agent rules](AGENTS.md)
+<sub>[Architecture](docs/architecture.md) · [Operations](docs/operations.md) · [Security](docs/security.md) ·
+[Backup](docs/backup.md) · [Agent environment](docs/agent-environment.md) · [Agent rules](AGENTS.md)</sub>

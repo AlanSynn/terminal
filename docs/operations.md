@@ -90,7 +90,7 @@ To copy one more macOS preference, add its key to `CATALOG` in `scripts/macos-de
 ```bash
 just bump              # or: just bump orca uv
 just verify && just render-matrix && just cluster-e2e && just orca-seed   # orca-seed when Orca moved
-git commit -am "Move pinned tools to their newest releases"
+git commit -am "Move pinned tools to their newest releases"   # plus Lore trailers (AGENTS.md)
 ```
 
 `just bump` resolves the newest release from GitHub's `/releases/latest` redirect (no API, no token), records the
@@ -137,7 +137,8 @@ the private layer. File ownership: [agent-environment.md](agent-environment.md).
 
 | Command | Checks | Needs |
 | --- | --- | --- |
-| `just verify` | secret scan, public boundary, shell syntax, manifests, backup dry-run, installer and `get.sh`, every host class rendered into an empty HOME | nothing |
+| `just verify` | secret scan, public boundary, shell syntax, manifests, backup dry-run, installer and `get.sh`, every host class rendered into an empty HOME; CI runs it on every push | nothing |
+| `just shellcheck` | shell warnings and errors in every script; CI runs it too | shellcheck |
 | `just render-matrix` | the same render with externals (tmux and Vim themes load) | network |
 | `just terminal-parity` | managed terminal files against this Mac's live home | the source Mac |
 | `just cluster-e2e` | the one-liner twice in a rootless Rocky 9 container | Docker, network |

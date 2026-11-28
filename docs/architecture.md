@@ -14,7 +14,9 @@ repo.
 ## Layout
 
 ```text
-get.sh  install.sh  bootstrap.sh  Justfile   entry, menu, engine, commands
+get.sh  install.sh  bootstrap.sh  Justfile   entry, menu, engine, commands (`just --list`, grouped)
+AGENTS.md            the agents' contract (CLAUDE.md imports it)
+.github/workflows/   CI: `just verify` on every push and pull request
 home/                chezmoi source: everything that lands in ~ (/.chezmoiroot = home)
   .chezmoidata/      hostclasses.yaml (per host class), agents.json (agent defaults),
                      macos_defaults.json (captured macOS preferences)
@@ -71,6 +73,8 @@ Public templates render with public defaults when the private layer is absent an
 | 2026-11-28 | **Orca settings stay Orca's.** Orca keeps them in its own database and offers no command to set them. Captured settings (secrets, accounts, ids and paths removed) live in the private layer; a fresh install is seeded through Orca's first-start import (checked by `test/orca-seed.sh`), an existing one is only compared (`just orca-diff`). Keybindings are a chezmoi file; plugins a list. | Writing Orca's SQLite database directly. |
 | 2026-11-28 | **Tailscale on laptops and Orca servers, never on clusters.** Login through the tailnet's identity provider (GitHub) or an auth key from 1Password. Clusters are reached over ssh (Orca SSH targets). | A userspace tailscaled on shared login nodes (policy risk, nodes change). |
 | 2026-11-28 | **coresearch follows `just update`.** coresearch and the private skill repos are cloned once, then fast-forwarded by `just update` and by every cluster run, clean checkouts only; chezmoi reinstalls the agent layer when their HEAD moves. | Never pulling (machines stay on their first clone); pulling on every laptop run (those checkouts are working repositories with local edits). |
+| 2026-11-28 | **English, short, current.** README is the front door, each fact lives in one document, and `AGENTS.md` holds only what an agent cannot infer from the code: context, invariants with their reasons, the done checks. | A Korean README beside English docs (two languages to keep in step); long rule lists with emphasis (current models over-apply them). |
+| 2026-11-28 | **CI runs `just verify` and `just shellcheck`** on GitHub's Ubuntu runner with the pinned tools from `versions.py`; it checks out with plain git, so there is no third-party action to pin. Docker tests stay local. | `actions/checkout` (a second pin to maintain outside `versions.json`). |
 | 2026-11-28 | **History lives in git.** Retired dotfiles, the Init import tools, inventories and planning documents were deleted; `git log` keeps them. | Keeping them in the tree. |
 
 ## Behaviour preserved per host
