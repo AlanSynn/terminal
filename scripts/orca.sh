@@ -47,6 +47,7 @@ orca_data_root() {
 cmd_install() {
   if orca_bin >/dev/null; then
     success "Orca present: $(orca_bin)"
+    seed_settings
     return 0
   fi
   local platform version tmp
@@ -77,6 +78,7 @@ cmd_install() {
     sudo apt-get install -y "$tmp/orca.deb"
     success "Orca $version installed (orca-ide)"
   fi
+  seed_settings   # before anything starts Orca: it imports these only into a new profile
 }
 
 cmd_setup() {
