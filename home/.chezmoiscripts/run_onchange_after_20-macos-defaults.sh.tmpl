@@ -1,0 +1,7 @@
+{{- if eq .chezmoi.os "darwin" -}}
+#!/usr/bin/env bash
+# macOS preferences copied from the source Mac (home/.chezmoidata/macos_defaults.json,
+# refreshed there with `just capture`). Re-runs whenever that data changes.
+# data: {{ .macos_defaults | toJson | sha256sum }}
+exec python3 "{{ .chezmoi.workingTree }}/scripts/macos-defaults.py" apply
+{{- end }}

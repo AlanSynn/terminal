@@ -1,0 +1,301 @@
+{
+  "macos_defaults": {
+    "NSGlobalDomain": {
+      "AppleAccentColor": null,
+      "AppleActionOnDoubleClick": null,
+      "AppleAquaColorVariant": 1,
+      "AppleHighlightColor": null,
+      "AppleICUForce24HourTime": null,
+      "AppleInterfaceStyle": null,
+      "AppleInterfaceStyleSwitchesAutomatically": null,
+      "AppleKeyboardUIMode": null,
+      "AppleLanguages": [
+        "en-US",
+        "ko-US"
+      ],
+      "AppleLocale": "en_US",
+      "AppleMeasurementUnits": null,
+      "AppleMetricUnits": null,
+      "AppleMiniaturizeOnDoubleClick": false,
+      "ApplePressAndHoldEnabled": null,
+      "AppleShowAllExtensions": null,
+      "AppleShowScrollBars": null,
+      "AppleTemperatureUnit": null,
+      "AppleWindowTabbingMode": null,
+      "InitialKeyRepeat": null,
+      "KeyRepeat": null,
+      "NSAutomaticCapitalizationEnabled": true,
+      "NSAutomaticDashSubstitutionEnabled": false,
+      "NSAutomaticPeriodSubstitutionEnabled": true,
+      "NSAutomaticQuoteSubstitutionEnabled": false,
+      "NSAutomaticSpellingCorrectionEnabled": null,
+      "NSAutomaticTextCompletionEnabled": null,
+      "NSCloseAlwaysConfirmsChanges": null,
+      "NSDocumentSaveNewDocumentsToCloud": null,
+      "NSQuitAlwaysKeepsWindows": null,
+      "NSTableViewDefaultSizeMode": null,
+      "WebAutomaticSpellingCorrectionEnabled": null,
+      "_HIHideMenuBar": null,
+      "com.apple.keyboard.fnState": null,
+      "com.apple.mouse.doubleClickThreshold": 1.1,
+      "com.apple.mouse.scaling": 2.0,
+      "com.apple.scrollwheel.scaling": 0.75,
+      "com.apple.sound.beep.flash": 0,
+      "com.apple.springing.delay": 0.5,
+      "com.apple.springing.enabled": true,
+      "com.apple.swipescrolldirection": null,
+      "com.apple.trackpad.forceClick": false,
+      "com.apple.trackpad.scaling": 1.0
+    },
+    "com.apple.AppleMultitouchTrackpad": {
+      "ActuateDetents": 1,
+      "Clicking": true,
+      "DragLock": 0,
+      "Dragging": 0,
+      "FirstClickThreshold": 1,
+      "ForceSuppressed": false,
+      "SecondClickThreshold": 1,
+      "TrackpadCornerSecondaryClick": 0,
+      "TrackpadFiveFingerPinchGesture": 2,
+      "TrackpadFourFingerHorizSwipeGesture": 2,
+      "TrackpadFourFingerPinchGesture": 2,
+      "TrackpadFourFingerVertSwipeGesture": 2,
+      "TrackpadHorizScroll": 1,
+      "TrackpadMomentumScroll": true,
+      "TrackpadPinch": 1,
+      "TrackpadRightClick": true,
+      "TrackpadRotate": 1,
+      "TrackpadScroll": true,
+      "TrackpadThreeFingerDrag": false,
+      "TrackpadThreeFingerHorizSwipeGesture": 2,
+      "TrackpadThreeFingerTapGesture": 2,
+      "TrackpadThreeFingerVertSwipeGesture": 2,
+      "TrackpadTwoFingerDoubleTapGesture": 1,
+      "TrackpadTwoFingerFromRightEdgeSwipeGesture": 3
+    },
+    "com.apple.HIToolbox": {
+      "AppleEnabledInputSources": [
+        {
+          "InputSourceKind": "Keyboard Layout",
+          "KeyboardLayout ID": 0,
+          "KeyboardLayout Name": "U.S."
+        },
+        {
+          "Bundle ID": "com.apple.CharacterPaletteIM",
+          "InputSourceKind": "Non Keyboard Input Method"
+        },
+        {
+          "Bundle ID": "com.apple.inputmethod.Korean",
+          "InputSourceKind": "Keyboard Input Method"
+        },
+        {
+          "Bundle ID": "com.apple.inputmethod.Korean",
+          "Input Mode": "com.apple.inputmethod.Korean.2SetKorean",
+          "InputSourceKind": "Input Mode"
+        },
+        {
+          "Bundle ID": "com.apple.PressAndHold",
+          "InputSourceKind": "Non Keyboard Input Method"
+        }
+      ]
+    },
+    "com.apple.TextInputMenu": {
+      "visible": false
+    },
+    "com.apple.WindowManager": {
+      "AutoHide": false,
+      "EnableStandardClickToShowDesktop": false,
+      "EnableTiledWindowMargins": false,
+      "EnableTilingByEdgeDrag": false,
+      "EnableTopTilingByEdgeDrag": false,
+      "GloballyEnabled": null,
+      "HideDesktop": true,
+      "StageManagerHideWidgets": false,
+      "StandardHideWidgets": false
+    },
+    "com.apple.desktopservices": {
+      "DSDontWriteNetworkStores": null,
+      "DSDontWriteUSBStores": null
+    },
+    "com.apple.dock": {
+      "autohide": true,
+      "autohide-delay": null,
+      "autohide-time-modifier": null,
+      "expose-group-apps": null,
+      "largesize": null,
+      "launchanim": null,
+      "magnification": false,
+      "mineffect": null,
+      "minimize-to-application": null,
+      "mru-spaces": null,
+      "orientation": "left",
+      "show-process-indicators": null,
+      "show-recents": false,
+      "static-only": null,
+      "tilesize": 53.0,
+      "wvous-bl-corner": null,
+      "wvous-bl-modifier": null,
+      "wvous-br-corner": 1,
+      "wvous-br-modifier": 0,
+      "wvous-tl-corner": null,
+      "wvous-tl-modifier": null,
+      "wvous-tr-corner": null,
+      "wvous-tr-modifier": null
+    },
+    "com.apple.driver.AppleBluetoothMultitouch.trackpad": {
+      "ActuateDetents": null,
+      "Clicking": true,
+      "DragLock": false,
+      "Dragging": false,
+      "FirstClickThreshold": null,
+      "ForceSuppressed": null,
+      "SecondClickThreshold": null,
+      "TrackpadCornerSecondaryClick": 0,
+      "TrackpadFiveFingerPinchGesture": 2,
+      "TrackpadFourFingerHorizSwipeGesture": 2,
+      "TrackpadFourFingerPinchGesture": 2,
+      "TrackpadFourFingerVertSwipeGesture": 2,
+      "TrackpadHorizScroll": 1,
+      "TrackpadMomentumScroll": true,
+      "TrackpadPinch": 1,
+      "TrackpadRightClick": true,
+      "TrackpadRotate": 1,
+      "TrackpadScroll": true,
+      "TrackpadThreeFingerDrag": false,
+      "TrackpadThreeFingerHorizSwipeGesture": 2,
+      "TrackpadThreeFingerTapGesture": 2,
+      "TrackpadThreeFingerVertSwipeGesture": 2,
+      "TrackpadTwoFingerDoubleTapGesture": 1,
+      "TrackpadTwoFingerFromRightEdgeSwipeGesture": 3
+    },
+    "com.apple.finder": {
+      "AppleShowAllFiles": null,
+      "FXArrangeGroupViewBy": "Name",
+      "FXDefaultSearchScope": null,
+      "FXEnableExtensionChangeWarning": null,
+      "FXPreferredViewStyle": "Nlsv",
+      "FXRemoveOldTrashItems": null,
+      "NewWindowTarget": null,
+      "NewWindowTargetPath": null,
+      "ShowExternalHardDrivesOnDesktop": true,
+      "ShowHardDrivesOnDesktop": false,
+      "ShowMountedServersOnDesktop": null,
+      "ShowPathbar": null,
+      "ShowRemovableMediaOnDesktop": true,
+      "ShowStatusBar": null,
+      "WarnOnEmptyTrash": null,
+      "_FXShowPosixPathInTitle": null,
+      "_FXSortFoldersFirst": null
+    },
+    "com.apple.menuextra.clock": {
+      "FlashDateSeparators": null,
+      "IsAnalog": null,
+      "Show24Hour": null,
+      "ShowAMPM": true,
+      "ShowDate": 0,
+      "ShowDayOfWeek": true,
+      "ShowSeconds": null
+    },
+    "com.apple.screencapture": {
+      "disable-shadow": null,
+      "location": "~/Documents/",
+      "show-thumbnail": null,
+      "style": "window",
+      "target": "file",
+      "type": null
+    },
+    "com.apple.spaces": {
+      "spans-displays": null
+    },
+    "com.apple.symbolichotkeys": {
+      "AppleSymbolicHotKeys": {
+        "15": {
+          "enabled": false
+        },
+        "16": {
+          "enabled": false
+        },
+        "164": {
+          "enabled": false,
+          "value": {
+            "parameters": [
+              65535,
+              65535,
+              0
+            ],
+            "type": "standard"
+          }
+        },
+        "17": {
+          "enabled": false
+        },
+        "18": {
+          "enabled": false
+        },
+        "19": {
+          "enabled": false
+        },
+        "20": {
+          "enabled": false
+        },
+        "21": {
+          "enabled": false
+        },
+        "22": {
+          "enabled": false
+        },
+        "23": {
+          "enabled": false
+        },
+        "24": {
+          "enabled": false
+        },
+        "25": {
+          "enabled": false
+        },
+        "26": {
+          "enabled": false
+        },
+        "60": {
+          "enabled": true,
+          "value": {
+            "parameters": [
+              65535,
+              80,
+              0
+            ],
+            "type": "standard"
+          }
+        },
+        "61": {
+          "enabled": true,
+          "value": {
+            "parameters": [
+              32,
+              49,
+              786432
+            ],
+            "type": "standard"
+          }
+        },
+        "79": {
+          "enabled": true
+        },
+        "80": {
+          "enabled": true
+        },
+        "81": {
+          "enabled": true
+        },
+        "82": {
+          "enabled": true
+        }
+      }
+    },
+    "com.apple.universalaccess": {
+      "increaseContrast": null,
+      "reduceMotion": null,
+      "reduceTransparency": true
+    }
+  }
+}
