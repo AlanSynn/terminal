@@ -33,7 +33,7 @@ report() { error "public-boundary: $1"; failures=$((failures + 1)); }
 
 # 1. Values from the private layer (word match for ssh tokens, literal for the rest).
 if [[ -d "$WB_BOUNDARY_PRIVATE_DIR" ]]; then
-  python3 - "$WB_BOUNDARY_PRIVATE_DIR" "$ROOT_DIR/.chezmoidata/agents.json" "$work" <<'PY'
+  python3 - "$WB_BOUNDARY_PRIVATE_DIR" "$ROOT_DIR/home/.chezmoidata/agents.json" "$work" <<'PY'
 import glob, json, os, sys
 priv, public_agents, work = sys.argv[1], sys.argv[2], sys.argv[3]
 # The public repo owner's handle (also the macOS user name) is public by definition.

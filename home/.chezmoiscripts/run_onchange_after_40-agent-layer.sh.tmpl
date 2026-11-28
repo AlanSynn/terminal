@@ -14,4 +14,4 @@
 set -uo pipefail
 [[ "${WB_SKIP_AGENT_LAYER:-0}" == "1" ]] && exit 0
 WB_HOSTCLASS={{ $hc | quote }} WB_WORKSPACE_ROOT={{ $ws | quote }} \
-  "{{ .chezmoi.sourceDir }}/scripts/agent-layer.sh"
+  "{{ .chezmoi.workingTree }}/scripts/agent-layer.sh"

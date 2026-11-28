@@ -90,9 +90,7 @@ current_secret_findings = []
 privacy_skip_paths = {
     "scripts/audit-public-readiness.sh",
     "scripts/lib/secrets.sh",
-    "docs/public-repo-readiness.md",
-    "docs/secrets-policy.md",
-    "docs/verification-readiness.md",
+    "docs/security.md",
 }
 
 privacy_findings = []

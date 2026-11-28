@@ -1,10 +1,10 @@
 # Per-host-class behavior. Values preserve what each kind of machine runs today
 # (laptop-mac = the source Mac, cluster = the PACE account, 2026-11-27).
-# Unifying them is a deliberate user decision, see docs/environment-architecture.md.
+# Unifying them is a deliberate user decision, see docs/architecture.md.
 hostclasses:
   laptop-mac:
     ohmyzsh: true          # zsh + oh-my-zsh + starship
-    orca: true             # Orca desktop app injects agent hooks/plugins here
+    orca: true             # Orca desktop app: agent hooks/plugins, ~/.orca/keybindings.json
     tmux:
       new_window_key: "M-c"
       kill_pane_key: "M-k"
@@ -14,7 +14,7 @@ hostclasses:
       session_plugins: false         # resurrect/continuum declared on the Mac but never installed
   laptop-ubuntu:
     ohmyzsh: true
-    orca: false
+    orca: true             # Orca desktop app (.deb) since 2026-11-28
     tmux:
       new_window_key: "M-c"
       kill_pane_key: "M-k"

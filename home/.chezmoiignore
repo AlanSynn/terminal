@@ -1,24 +1,4 @@
-# Repo/support files not applied to home
-README.md
-AGENTS.md
-masterplan.md
-install.sh
-bootstrap.sh
-Justfile
-packages/
-backup/
-scripts/
-docs/
-inventories/
-legacy/
-test/
-.omx/
-.omc/
-.git/
-.gitignore
-.gitattributes
-.dockerignore
-
+# Everything in home/ lands in ~ (the repo root holds the tooling; see /.chezmoiroot).
 # Runtime/cache never sync
 **/.DS_Store
 **/*.swp
@@ -27,24 +7,19 @@ test/
 **/__pycache__/
 **/.git/
 
-# Secret-risk paths never apply unless explicitly reintroduced encrypted
+# Secret-bearing targets are never managed (patterns match paths in ~).
 key/
-private_dot_config/github-copilot/apps.json
-private_dot_gnupg/private-keys-v1.d/
-private_dot_ssh/private-keys/
-private_Library/
+.config/github-copilot/apps.json
+.gnupg/private-keys-v1.d/
+.ssh/private-keys/
 .config/secrets
 .config/secrets/**
 .config/terminal-private
 .config/terminal-private/**
 
 {{- if ne .chezmoi.os "darwin" }}
-.chezmoiscripts/run_once_*macos*.sh.tmpl
 Library
 Library/**
-{{- end }}
-{{- if ne .chezmoi.os "linux" }}
-.chezmoiscripts/run_once_*linux*.sh.tmpl
 {{- end }}
 
 {{- $hc := includeTemplate "hostclass" . | trim }}
@@ -65,6 +40,11 @@ Library/**
 .bash_profile
 .config/shell/cache-ensure.sh
 .config/shell/ssh-agent.sh
+{{- end }}
+{{- if not $cls.orca }}
+# No Orca desktop app on this host class.
+.orca
+.orca/**
 {{- end }}
 {{- if eq $hc "cluster" }}
 # Laptop-only desktop configuration and background jobs.

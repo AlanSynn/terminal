@@ -1,7 +1,8 @@
 {{- $hc := includeTemplate "hostclass" . | trim -}}
 {{- $cls := index .hostclasses $hc -}}
-# External dependencies. Archives are pinned to the commits the source Mac and PACE run
-# (see .chezmoidata/pins.yaml); refresh deliberately after testing.
+{{- $git := (include (joinPath .chezmoi.workingTree "packages/versions.json") | fromJson).git -}}
+# External dependencies. Archives are pinned to the commits in packages/versions.json;
+# `just bump` moves them to the newest release, then test and commit.
 
 {{- if $cls.ohmyzsh }}
 # oh-my-zsh updates itself as a git checkout (that is how the Mac runs it), so it is cloned
@@ -28,14 +29,14 @@
 # tmux plugins, loaded directly from ~/.tmux.conf (no TPM, no `prefix + I`).
 [".config/tmux/plugins/catppuccin/tmux"]
     type = "archive"
-    url = "https://github.com/catppuccin/tmux/archive/{{ .pins.catppuccin_tmux }}.tar.gz"
+    url = "https://github.com/catppuccin/tmux/archive/{{ (index $git "catppuccin_tmux").commit }}.tar.gz"
     exact = false
     stripComponents = 1
     refreshPeriod = "0"
 
 [".config/tmux/plugins/tmux-sensible"]
     type = "archive"
-    url = "https://github.com/tmux-plugins/tmux-sensible/archive/{{ .pins.tmux_sensible }}.tar.gz"
+    url = "https://github.com/tmux-plugins/tmux-sensible/archive/{{ (index $git "tmux_sensible").commit }}.tar.gz"
     exact = false
     stripComponents = 1
     refreshPeriod = "0"
@@ -43,14 +44,14 @@
 
 [".config/tmux/plugins/tmux-resurrect"]
     type = "archive"
-    url = "https://github.com/tmux-plugins/tmux-resurrect/archive/{{ .pins.tmux_resurrect }}.tar.gz"
+    url = "https://github.com/tmux-plugins/tmux-resurrect/archive/{{ (index $git "tmux_resurrect").commit }}.tar.gz"
     exact = false
     stripComponents = 1
     refreshPeriod = "0"
 
 [".config/tmux/plugins/tmux-continuum"]
     type = "archive"
-    url = "https://github.com/tmux-plugins/tmux-continuum/archive/{{ .pins.tmux_continuum }}.tar.gz"
+    url = "https://github.com/tmux-plugins/tmux-continuum/archive/{{ (index $git "tmux_continuum").commit }}.tar.gz"
     exact = false
     stripComponents = 1
     refreshPeriod = "0"
@@ -60,7 +61,7 @@
 # ~/.vim because cluster homes may link ~/.vim to project storage (see .chezmoiignore).
 [".config/vim/pack/themes/start/catppuccin"]
     type = "archive"
-    url = "https://github.com/catppuccin/vim/archive/{{ .pins.catppuccin_vim }}.tar.gz"
+    url = "https://github.com/catppuccin/vim/archive/{{ (index $git "catppuccin_vim").commit }}.tar.gz"
     exact = false
     stripComponents = 1
     refreshPeriod = "0"

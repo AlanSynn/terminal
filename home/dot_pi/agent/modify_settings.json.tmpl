@@ -7,4 +7,4 @@ WB_MERGE_SPEC=$(cat <<'WB_SPEC_EOF'
 WB_SPEC_EOF
 )
 export WB_MERGE_SPEC
-exec python3 "{{ .chezmoi.sourceDir }}/scripts/agents/merge_json.py"
+exec python3 "{{ .chezmoi.workingTree }}/scripts/agents/merge_json.py"

@@ -24,10 +24,8 @@ credentials.json
 **/client_secret.json
 **/service-account.json
 **/keys.json
-private_dot_config/github-copilot/apps.json
-private_Library/**/keys.json*
-private_dot_ssh/private-keys*/
-private_dot_gnupg/private-keys-v1.d/
+**/private_dot_config/github-copilot/apps.json
+**/private_Library/**/keys.json*
+**/private_dot_ssh/private-keys*/
+**/private_dot_gnupg/private-keys-v1.d/
 
-# Generated inventories that need review before commit
-inventories/current-machine/raw/

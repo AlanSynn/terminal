@@ -31,7 +31,7 @@ while IFS= read -r -d '' path; do
 done < <(find "$ROOT_DIR" -type f -print0)
 
 # Directory-level checks that do not require tracked files.
-for dir in "$ROOT_DIR/key" "$ROOT_DIR/private_dot_gnupg/private-keys-v1.d" "$ROOT_DIR/private_dot_ssh/private-keys"; do
+for dir in "$ROOT_DIR/key" "$ROOT_DIR/home/private_dot_gnupg/private-keys-v1.d" "$ROOT_DIR/home/private_dot_ssh/private-keys"; do
   if [[ -e "$dir" ]]; then
     error "forbidden secret-risk directory present: ${dir#"$ROOT_DIR/"}"
     failures=$((failures + 1))

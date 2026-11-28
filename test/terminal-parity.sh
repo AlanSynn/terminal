@@ -20,7 +20,7 @@ compare_rendered() {
     failures=$((failures + 1))
     return 0
   fi
-  if ! chezmoi execute-template -S "$ROOT_DIR" -f "$ROOT_DIR/$source_rel" | diff -u "$dest" - >"$DIFF_FILE"; then
+  if ! chezmoi execute-template -S "$ROOT_DIR" -f "$ROOT_DIR/home/$source_rel" | diff -u "$dest" - >"$DIFF_FILE"; then
     error "terminal parity mismatch: $source_rel -> $dest"
     redact_stream < "$DIFF_FILE"
     failures=$((failures + 1))
@@ -34,7 +34,7 @@ compare_plain() {
     failures=$((failures + 1))
     return 0
   fi
-  if ! diff -u "$dest" "$ROOT_DIR/$source_rel" >"$DIFF_FILE"; then
+  if ! diff -u "$dest" "$ROOT_DIR/home/$source_rel" >"$DIFF_FILE"; then
     error "terminal parity mismatch: $source_rel -> $dest"
     redact_stream < "$DIFF_FILE"
     failures=$((failures + 1))

@@ -11,7 +11,7 @@ is_runtime_path() {
   local path
   path="$(normalize_relpath "$1")"
   case "$path" in
-    .git|.git/*|.omx|.omx/*|inventories/current-machine/raw|inventories/current-machine/raw/*)
+    .git|.git/*|.omx|.omx/*|.omc|.omc/*)
       return 0
       ;;
   esac
@@ -23,7 +23,7 @@ is_forbidden_secret_path() {
   path="$(normalize_relpath "$1")"
   base="$(basename "$path")"
   case "$path" in
-    key|key/*|private_Library|private_Library/*|private_dot_config/github-copilot/apps.json|private_dot_gnupg/private-keys-v1.d|private_dot_gnupg/private-keys-v1.d/*|private_dot_ssh/private-keys|private_dot_ssh/private-keys/*)
+    key|key/*|home/private_Library|home/private_Library/*|home/private_dot_config/github-copilot/apps.json|home/private_dot_gnupg/private-keys-v1.d|home/private_dot_gnupg/private-keys-v1.d/*|home/private_dot_ssh/private-keys|home/private_dot_ssh/private-keys/*)
       return 0
       ;;
   esac
