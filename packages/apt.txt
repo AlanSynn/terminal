@@ -1,0 +1,19 @@
+# Ubuntu system packages (laptop-ubuntu, installed with sudo apt). User tools such as
+# chezmoi, starship, uv, micromamba, gh, just, fzf and rg come pinned from versions.json
+# into ~/.local/bin instead, the same way as on clusters.
+build-essential
+ca-certificates
+curl
+file
+git
+git-lfs
+jq
+locales
+neovim
+procps
+python3
+rsync
+tmux
+unzip
+vim
+zsh

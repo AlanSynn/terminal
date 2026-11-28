@@ -30,16 +30,6 @@ linux_id() {
   fi
 }
 
-linux_id_like() {
-  if [[ -r /etc/os-release ]]; then
-    # shellcheck disable=SC1091
-    . /etc/os-release
-    printf '%s %s\n' "${ID:-linux}" "${ID_LIKE:-}"
-  else
-    printf 'linux\n'
-  fi
-}
-
 package_manager() {
   if command -v apt-get >/dev/null 2>&1; then printf 'apt\n'; return; fi
   if command -v dnf >/dev/null 2>&1; then printf 'dnf\n'; return; fi
@@ -48,11 +38,9 @@ package_manager() {
   printf 'unknown\n'
 }
 
+# Homebrew is macOS-only here: Linux uses apt (laptops) and pinned binaries (versions.json).
 brew_candidates() {
-  printf '%s\n' \
-    /opt/homebrew/bin/brew \
-    /usr/local/bin/brew \
-    /home/linuxbrew/.linuxbrew/bin/brew
+  printf '%s\n' /opt/homebrew/bin/brew /usr/local/bin/brew
 }
 
 find_brew() {

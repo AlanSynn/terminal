@@ -1,80 +1,87 @@
 #!/usr/bin/env bash
+# Shape checks for every install and backup manifest (no network, nothing installed).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/log.sh
 . "$ROOT_DIR/scripts/lib/log.sh"
 
-active_lines() {
-  grep -Ev '^[[:space:]]*(#|$)' "$1" || true
-}
+python3 - "$ROOT_DIR" <<'PY'
+import json, pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+pk = root / "packages"
+problems = []
 
-check_no_duplicates() {
-  local label="$1" file="$2"
-  local dupes
-  dupes="$(active_lines "$file" | LC_ALL=C sort | uniq -d)"
-  [[ -z "$dupes" ]] || die "$label contains duplicate entries: $dupes"
-}
+def brew_entries(path):
+    out = []
+    for n, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        m = re.match(r'^(tap|brew|cask|mas|vscode|uv|npm|cargo|go)\s+"([^"]+)"', line)
+        if not m:
+            problems.append("%s:%d: not a Brewfile entry: %s" % (path.name, n, line))
+            continue
+        out.append(m.groups())
+    dupes = {e for e in out if out.count(e) > 1}
+    if dupes:
+        problems.append("%s: duplicate entries %s" % (path.name, sorted(dupes)))
+    return set(out)
 
-check_sorted_unique() {
-  local label="$1" file="$2" tmp
-  tmp="$(mktemp)"
-  active_lines "$file" > "$tmp"
-  if ! LC_ALL=C sort -c "$tmp" >/dev/null 2>&1; then
-    rm -f "$tmp"
-    die "$label must be sorted for stable reviews"
-  fi
-  rm -f "$tmp"
-}
+essentials = brew_entries(pk / "Brewfile")
+if (pk / "Brewfile.apps").exists():
+    overlap = essentials & brew_entries(pk / "Brewfile.apps")
+    if overlap:
+        problems.append("Brewfile.apps repeats essentials: %s" % sorted(overlap))
+if any(e == ("tap", "homebrew/bundle") for e in essentials):
+    problems.append("Brewfile taps homebrew/bundle (deprecated; bundle is built in)")
 
-check_no_duplicates "VS Code manifest" "$ROOT_DIR/packages/vscode-extensions.txt"
-check_sorted_unique "VS Code manifest" "$ROOT_DIR/packages/vscode-extensions.txt"
+apt = [l.strip() for l in (pk / "apt.txt").read_text().splitlines() if l.strip() and not l.startswith("#")]
+if len(apt) != len(set(apt)):
+    problems.append("apt.txt has duplicates")
 
-if grep -R '^[[:space:]]*tap "homebrew/bundle"' "$ROOT_DIR"/packages/Brewfile.* >/dev/null 2>&1; then
-  die "Brewfiles must not tap deprecated homebrew/bundle; brew bundle is built into Homebrew"
-fi
+v = json.loads((pk / "versions.json").read_text())
+hexlen = {"sha256": 64, "sha512": 128}
+for group in ("binaries", "apps"):
+    for name, e in v[group].items():
+        for k in ("repo", "tag", "version", "assets", "checksums", "digests"):
+            if not e.get(k):
+                problems.append("versions.json %s.%s: missing %s (run just bump)" % (group, name, k))
+        for plat in e.get("assets", {}):
+            d = e.get("digests", {}).get(plat, "")
+            algo, _, h = d.partition(":")
+            if algo not in hexlen or not re.fullmatch(r"[0-9a-f]{%d}" % hexlen.get(algo, 0), h):
+                problems.append("versions.json %s.%s: bad digest for %s" % (group, name, plat))
+        if group == "binaries" and not e.get("bins"):
+            problems.append("versions.json binaries.%s: no bins" % name)
+for name, e in v["agents"].items():
+    for k in ("command", "installer", "style"):
+        if not e.get(k):
+            problems.append("versions.json agents.%s: missing %s" % (name, k))
+    if e["style"] != "none" and not re.match(r"^\d+\.\d+\.\d+", e.get("version", "")):
+        problems.append("versions.json agents.%s: no pinned version" % name)
+for name, e in v["git"].items():
+    if not re.fullmatch(r"[0-9a-f]{40}", e.get("commit", "")) or e.get("track") not in ("tag", "head"):
+        problems.append("versions.json git.%s: needs track tag|head and a 40-hex commit" % name)
 
-if ! active_lines "$ROOT_DIR/packages/vscode-extensions.txt" | awk '$0 !~ /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/ { print; bad=1 } END { exit bad }'; then
-  die "VS Code manifest contains malformed extension IDs"
-fi
+for n, line in enumerate((pk / "orca-plugins.txt").read_text().splitlines(), 1):
+    if line.strip() and not line.startswith("#") and not re.fullmatch(r"[\w.-]+\.[\w.-]+ (official|community)", line.strip()):
+        problems.append("orca-plugins.txt:%d: expected '<publisher.plugin> official|community'" % n)
 
-missing_vscode="$(comm -23 \
-  <(active_lines "$ROOT_DIR/packages/vscode-extensions.txt" | LC_ALL=C sort -u) \
-  <(active_lines "$ROOT_DIR/inventories/current-machine/vscode-extensions.txt" | LC_ALL=C sort -u))"
-[[ -z "$missing_vscode" ]] || die "VS Code manifest has entries not present in reviewed inventory: $missing_vscode"
-
-if [[ "$(active_lines "$ROOT_DIR/packages/vscode-extensions.txt" | wc -l | tr -d ' ')" -eq 0 ]]; then
-  die "VS Code manifest is empty"
-fi
-
-if ! active_lines "$ROOT_DIR/packages/mas.darwin.txt" | awk '$1 !~ /^[0-9]+$/ || NF < 2 { print; bad=1 } END { exit bad }'; then
-  die "MAS manifest contains malformed lines"
-fi
-
-mas_dupes="$(active_lines "$ROOT_DIR/packages/mas.darwin.txt" | awk '{print $1}' | LC_ALL=C sort | uniq -d)"
-[[ -z "$mas_dupes" ]] || die "MAS manifest contains duplicate app IDs: $mas_dupes"
-
-missing_mas="$(comm -23 \
-  <(active_lines "$ROOT_DIR/packages/mas.darwin.txt" | awk '{print $1}' | LC_ALL=C sort -u) \
-  <(active_lines "$ROOT_DIR/inventories/current-machine/mas-list.txt" | awk '{print $1}' | LC_ALL=C sort -u))"
-[[ -z "$missing_mas" ]] || die "MAS manifest has app IDs not present in reviewed inventory: $missing_mas"
-
-python3 - "$ROOT_DIR/backup/user-dirs.json" "$ROOT_DIR/backup/excludes" <<'PY'
-import json, pathlib, sys
-manifest = pathlib.Path(sys.argv[1])
-exclude_dir = pathlib.Path(sys.argv[2])
-data = json.loads(manifest.read_text())
-assert data["tool"] == "rsync"
-assert data["defaultDelete"] is False
+data = json.loads((root / "backup" / "user-dirs.json").read_text())
+assert data["tool"] == "rsync" and data["defaultDelete"] is False
 ids = set()
 for item in data["sets"]:
-    assert item["id"] not in ids, item["id"]
+    if item["id"] in ids:
+        problems.append("backup: duplicate id %s" % item["id"])
     ids.add(item["id"])
-    assert not item["dest"].startswith("/"), item
-    assert ".." not in pathlib.PurePosixPath(item["dest"]).parts, item
-    assert item["platforms"], item
+    if item["dest"].startswith("/") or ".." in pathlib.PurePosixPath(item["dest"]).parts or not item["platforms"]:
+        problems.append("backup: unsafe or incomplete set %s" % item["id"])
     for exclude in item.get("excludeFiles", []):
-        assert (exclude_dir / exclude).is_file(), exclude
-PY
+        if not (root / "backup" / "excludes" / exclude).is_file():
+            problems.append("backup: missing exclude file %s" % exclude)
 
+for p in problems:
+    print("[ERROR] " + p)
+sys.exit(1 if problems else 0)
+PY
 success "manifest consistency checks passed"

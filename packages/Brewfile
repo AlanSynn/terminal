@@ -1,0 +1,33 @@
+# macOS essentials (laptop-mac). Installed by every setup run; kept short on purpose.
+# Everything else this Mac has lives in Brewfile.apps (`just apps`, refreshed by `just capture`).
+# Homebrew installs the current release of each; `just update` upgrades them.
+
+# Setup and dotfile tooling
+brew "git"
+brew "git-lfs"
+brew "gh"
+brew "chezmoi"
+brew "just"
+brew "jq"
+brew "tmux"
+brew "neovim"
+brew "fzf"
+brew "ripgrep"
+brew "fd"
+brew "starship"
+
+# Runtimes the agents and research work need
+brew "uv"
+brew "node"          # pi installs through npm
+brew "micromamba"    # also provides `mamba`
+
+# Apps
+cask "1password"
+cask "1password-cli"
+cask "tailscale-app"
+cask "ghostty"
+
+# Fonts the terminal configs name (Ghostty, Orca, starship glyphs)
+cask "font-jetbrains-mono-nerd-font"
+cask "font-fira-code-nerd-font"
+cask "font-noto-sans-mono-cjk-kr"
