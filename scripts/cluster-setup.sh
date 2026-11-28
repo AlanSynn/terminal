@@ -32,9 +32,8 @@ else
   warn "no private layer on this laptop; the cluster uses public defaults (just private first)"
 fi
 
-remote_env="WB_INSTALL_HOSTCLASS=cluster WB_INSTALL_ACTION=apply WB_INSTALL_ASSUME_YES=1 WB_INSTALL_AUDIT=none"
+remote_env="WB_INSTALL_HOSTCLASS=cluster WB_INSTALL_ACTION=apply WB_INSTALL_ASSUME_YES=1"
 [[ -n "${WB_SITE:-}" ]] && remote_env="$remote_env WB_SITE=$(printf '%q' "$WB_SITE")"
-[[ -n "${WB_INSTALL_TIER:-}" ]] && remote_env="$remote_env WB_INSTALL_TIER=$(printf '%q' "$WB_INSTALL_TIER")"
 info "running the one-line installer on $host (host class cluster, real apply)"
 # shellcheck disable=SC2029  # expanded here on purpose; $(curl ...) is escaped to run remotely
 ssh -t "$host" "$remote_env /bin/bash -c \"\$(curl -fsSL $GET_URL)\""

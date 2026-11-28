@@ -31,6 +31,20 @@ if [[ -d "${WB_WORKSPACE_ROOT:-$HOME/Workspace}/coresearch" || -d "$HOME/coresea
   info "coresearch: cloned"
 fi
 
+if [[ "$HOSTCLASS" != "cluster" ]]; then
+  ts_state="$("$ROOT_DIR/scripts/tailscale.sh" status 2>/dev/null | head -n1 || true)"
+  case "$ts_state" in
+    *Running*) info "${ts_state#\[INFO\] }" ;;
+    *) todo+=("Tailscale: just tailscale   (logs in through GitHub; joins your tailnet)") ;;
+  esac
+  if [[ -d /Applications/Orca.app || -d "$HOME/Applications/Orca.app" ]] || command -v orca-ide >/dev/null 2>&1; then
+    info "Orca: installed"
+  else
+    todo+=("Orca: just orca-install, then just orca")
+  fi
+fi
+[[ "$HOSTCLASS" == "laptop-mac" ]] && todo+=("optional: just apps   (the rest of the source Mac's apps, App Store, VS Code extensions)")
+
 need_login=()
 command -v claude >/dev/null 2>&1 && ! grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null && need_login+=("claude (run claude, then /login)")
 command -v codex >/dev/null 2>&1 && [[ ! -f "$HOME/.codex/auth.json" ]] && need_login+=("codex login")

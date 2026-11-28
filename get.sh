@@ -9,7 +9,8 @@
 # a cluster gets them pushed from a laptop (`just cluster HOST`).
 #
 # Environment (all optional):
-#   WB_DIR       checkout directory (default ~/Workspace/terminal; ~/terminal on clusters)
+#   WB_DIR       checkout directory (default ~/Workspace/terminal on every host; repos live
+#                under ~/Workspace)
 #   WB_REF       branch or tag to check out (default main)
 #   WB_REPO_URL  repository to clone (default https://github.com/AlanSynn/terminal.git)
 # Installer variables (WB_INSTALL_*) pass through to ./install.sh.
@@ -21,11 +22,7 @@ REF="${WB_REF:-main}"
 say() { printf '==> %s\n' "$*"; }
 die() { printf 'get.sh: %s\n' "$*" >&2; exit 1; }
 
-if command -v sbatch >/dev/null 2>&1 || [[ -d /opt/slurm ]]; then
-  DIR="${WB_DIR:-$HOME/terminal}"
-else
-  DIR="${WB_DIR:-$HOME/Workspace/terminal}"
-fi
+DIR="${WB_DIR:-$HOME/Workspace/terminal}"
 
 # A fresh Mac has a git stub that only offers to install the Command Line Tools.
 if [[ "$(uname -s)" == "Darwin" ]] && ! xcode-select -p >/dev/null 2>&1 \
@@ -35,7 +32,8 @@ if [[ "$(uname -s)" == "Darwin" ]] && ! xcode-select -p >/dev/null 2>&1 \
   for _ in $(seq 1 360); do xcode-select -p >/dev/null 2>&1 && break; sleep 5; done
   xcode-select -p >/dev/null 2>&1 || die "Command Line Tools not installed yet; rerun this command when they are"
 fi
-command -v git >/dev/null 2>&1 || die "git is required (Ubuntu: sudo apt-get install -y git curl), then rerun"
+command -v git >/dev/null 2>&1 || die "git is required (Ubuntu: sudo apt-get install -y git curl python3), then rerun"
+command -v python3 >/dev/null 2>&1 || die "python3 is required (Ubuntu: sudo apt-get install -y python3), then rerun"
 
 if [[ -d "$DIR/.git" ]]; then
   # Rerunning the one-liner updates a clean checkout; local edits are never touched.

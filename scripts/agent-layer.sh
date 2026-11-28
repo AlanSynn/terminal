@@ -6,8 +6,11 @@
 # repos or the private layer change.
 #
 #   scripts/agent-layer.sh [--dry-run] [--workspace DIR] [--hostclass CLASS]
+#   scripts/agent-layer.sh --update     fast-forward coresearch and the cloned private repos
 #
-# - Clones coresearch (public) into the workspace root when missing; never pulls.
+# - Clones coresearch (public) into the workspace root when missing. It is pulled only by
+#   --update (`just update`, and every cluster run), and only a clean checkout on a branch
+#   that can fast-forward; chezmoi then reinstalls the agent layer from the new HEAD.
 # - Clones each private repo on the host classes its entry names, only when GitHub access
 #   already works; otherwise says how to finish later. Building a repo's own CLI stays with
 #   that repo (the entry's install_hint) and is reported, not run.
@@ -25,14 +28,16 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 use_1password_agent
 
 DRY_RUN="${BOOTSTRAP_DRY_RUN:-0}"
+UPDATE=0
 WORKSPACE="${WB_WORKSPACE_ROOT:-}"
 HOSTCLASS="${WB_HOSTCLASS:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
+    --update) UPDATE=1; shift ;;
     --workspace) WORKSPACE="${2:?}"; shift 2 ;;
     --hostclass) HOSTCLASS="${2:?}"; shift 2 ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     *) die "unknown argument: $1" ;;
   esac
 done
@@ -57,6 +62,39 @@ run() {
 }
 
 core="$WORKSPACE/coresearch"
+
+# A checkout with local edits, on another branch or diverged is left alone with a warning:
+# on laptops these are working repositories. Never prompts (non-interactive runs, clusters).
+fast_forward() {  # dir label
+  local dir="$1" label="$2" before after
+  [[ -d "$dir/.git" ]] || return 0
+  if [[ -n "$(git -C "$dir" status --porcelain --untracked-files=no 2>/dev/null)" ]]; then
+    warn "$label has local changes; not updated (commit or stash them, then 'just update')"
+    return 0
+  fi
+  before="$(git -C "$dir" rev-parse HEAD)"
+  if [[ "$DRY_RUN" == "1" ]]; then
+    printf '[dry-run] git -C %s pull --ff-only\n' "$dir"
+    return 0
+  fi
+  if ! GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes}" \
+      git -C "$dir" pull --ff-only --quiet 2>/dev/null; then
+    warn "$label not updated (offline, no access, or not a fast-forward); still at ${before:0:7}"
+    return 0
+  fi
+  after="$(git -C "$dir" rev-parse HEAD)"
+  if [[ "$before" == "$after" ]]; then info "$label up to date (${after:0:7})"
+  else success "$label updated ${before:0:7} -> ${after:0:7}"; fi
+}
+
+if [[ "$UPDATE" == "1" ]]; then
+  fast_forward "$core" coresearch
+  while IFS=$'\037' read -r name _ dir _; do
+    [[ -n "$name" && -n "$dir" ]] && fast_forward "$WORKSPACE/$dir" "$name"
+  done < <(private_repos)
+  exit 0
+fi
+
 info "agent layer: hostclass=$HOSTCLASS workspace=$WORKSPACE"
 
 if [[ ! -d "$core/.git" ]]; then

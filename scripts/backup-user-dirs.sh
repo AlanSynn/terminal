@@ -107,11 +107,8 @@ JSON
 fi
 
 if [[ "$APPLY" == "1" ]]; then
-  mkdir -p "$DRIVE_REAL/$META_DIR/manifests" "$DRIVE_REAL/$META_DIR/logs" "$DRIVE_REAL/$META_DIR/inventories"
+  mkdir -p "$DRIVE_REAL/$META_DIR/manifests" "$DRIVE_REAL/$META_DIR/logs"
   cp "$MANIFEST" "$DRIVE_REAL/$META_DIR/manifests/user-dirs.json"
-  if [[ -d "$ROOT_DIR/inventories/current-machine" ]]; then
-    rsync -a --delete "$ROOT_DIR/inventories/current-machine/" "$DRIVE_REAL/$META_DIR/inventories/current-machine/"
-  fi
 else
   info "dry-run mode: no backup data or metadata will be written"
 fi

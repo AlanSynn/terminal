@@ -1,7 +1,7 @@
 set shell := ["bash", "-uc"]
 set positional-arguments
 
-# Run the friendly installer menu/wrapper
+# Set up or update this machine (the same as the one-line command)
 default:
     @./install.sh
 
@@ -9,143 +9,110 @@ default:
 list:
     @just --list
 
-# Dry-run minimal bootstrap
-bootstrap-dry-run:
-    ./bootstrap.sh --dry-run --tier minimal
+# ---- daily use -------------------------------------------------------------------
 
-# Dry-run CLI bootstrap
-bootstrap-cli-dry-run:
-    ./bootstrap.sh --dry-run --tier cli
+# Pull the repo, then set up again and upgrade packages and agent CLIs
+update:
+    git pull --ff-only
+    ./bootstrap.sh --yes --upgrade
 
-# Full bootstrap (non-dry-run)
-bootstrap tier="cli":
-    ./bootstrap.sh --tier {{tier}}
+# Preview every setup step for this machine; nothing changes
+preview:
+    ./bootstrap.sh --dry-run
 
-# Run the friendly installer menu/wrapper
-install:
-    @./install.sh
-
-# Smoke-test the friendly installer wrapper
-installer-smoke:
-    test/installer-smoke.sh
-
-# Run environment diagnostics
+# What this machine has, as a new login shell sees it
 doctor:
     scripts/doctor.sh
 
-# Audit current machine into inventories/current-machine
-audit:
-    scripts/audit-current-machine.sh
+# Copy this machine's state into the repo: macos | apps | orca | dotfiles (default: all)
+capture part="all":
+    scripts/capture.sh {{part}}
 
+# Install the optional macOS set in packages/Brewfile.apps (apps, App Store, VS Code, tools)
+apps:
+    scripts/install-packages.sh --apps
 
-# Build inventory curation report
-curate-inventory:
-    scripts/curate-inventory.sh
+# What chezmoi would change here, without values (status letters only)
+drift:
+    chezmoi status --source . --exclude externals,scripts || true
 
-# Audit current machine and build curation report
-inventory: audit curate-inventory
+# ---- versions --------------------------------------------------------------------
 
-# Verify scripts, manifests, backup plan, installer UX, and secret hygiene
-verify: secret-scan public-boundary shell-syntax manifest-check backup-smoke private-risk-audit-self-test installer-smoke render-matrix-offline
-    scripts/verify-new-machine.sh --tier ci
+# Pinned versions (packages/versions.json)
+versions:
+    scripts/versions.py show
 
-# Check shell syntax
-shell-syntax:
-    bash -n install.sh bootstrap.sh scripts/*.sh scripts/lib/*.sh test/*.sh
-    python3 -m py_compile scripts/agents/merge_json.py scripts/agents/merge_toml.py
+# Move pins to the newest releases (all, or the named ones); then test and commit
+bump *names:
+    scripts/versions.py bump {{names}}
 
-# Run shellcheck if available
-shellcheck:
-    if command -v shellcheck >/dev/null 2>&1; then shellcheck install.sh bootstrap.sh scripts/*.sh scripts/lib/*.sh test/*.sh; else echo "shellcheck not installed; skipping"; fi
-
-# Scan repository for high-confidence secrets
-secret-scan:
-    scripts/verify-no-secrets.sh
-
-# Preview sanitized import from old Init
-import-init-dry-run:
-    scripts/sanitize-import.sh --from /Users/alansynn/Workspace/src/github.com/AlanSynn/Init --dry-run
-
-# Apply sanitized import from old Init
-import-init:
-    scripts/sanitize-import.sh --from /Users/alansynn/Workspace/src/github.com/AlanSynn/Init --apply
-
-# Chezmoi data rendering
-chezmoi-data:
-    chezmoi data --source .
-
-# Chezmoi diff without large external archive contents, non-fatal while repo is under construction
-chezmoi-diff:
-    chezmoi diff --source . --exclude externals | (. scripts/lib/redact.sh; redact_stream) || true
-
-# Full chezmoi diff including external archives (secret-shaped values redacted)
-chezmoi-diff-full:
-    chezmoi diff --source . | (. scripts/lib/redact.sh; redact_stream) || true
-
-# Apply dotfiles from this repo through chezmoi
-chezmoi-apply:
-    chezmoi apply --source .
-
-# Apply dotfiles and run the chezmoi postinstall verification hook
-chezmoi-apply-verify:
-    CHEZMOI_VERIFY=1 chezmoi apply --source .
-
-# Clean-home acceptance test: render every host class into a temp HOME (downloads externals)
-render-matrix:
-    test/render-matrix.sh
-
-# Same, offline (no externals)
-render-matrix-offline:
-    WB_RENDER_EXTERNALS=0 test/render-matrix.sh
-
-# Reconcile the agent layer (coresearch host install, private repos from the private layer); safe to re-run
-agents:
-    scripts/agent-layer.sh
-
-# Preview the agent layer reconciliation
-agents-dry-run:
-    scripts/agent-layer.sh --dry-run
-
-# Install missing agent CLIs (claude, codex, opencode, pi) with vendor installers
+# Install agent CLIs that are missing (claude, codex, opencode, pi)
 agent-clis:
     scripts/install-agent-clis.sh
 
-# Secrets file status: names, modes, plaintext leftovers (never values)
-# from-scratch acceptance: the one-liner twice in a rootless Rocky 9 container (Docker, network)
-cluster-e2e:
-    test/cluster-e2e.sh
+# ---- network and Orca ------------------------------------------------------------
 
-# set up or update a cluster account in one go: push secrets + private data, run the installer there
+# Tailscale: install if needed, log in to the tailnet, apply its settings
+tailscale:
+    scripts/tailscale.sh up
+
+tailscale-status:
+    scripts/tailscale.sh status
+
+# Orca plugins, skills and (on a fresh install) settings
+orca:
+    scripts/orca.sh setup
+
+# Install the pinned Orca app if it is missing
+orca-install:
+    scripts/orca.sh install
+
+# Captured Orca settings that differ on this machine
+orca-diff:
+    scripts/orca.sh settings-diff
+
+# On a server: run Orca as a service on this machine's tailnet address
+orca-serve:
+    scripts/orca.sh serve
+
+# On a client: pair this Orca with HOST's server over ssh
+orca-pair HOST NAME="":
+    scripts/orca.sh pair '{{HOST}}' {{NAME}}
+
+# macOS preferences that differ from the repo
+macos-diff:
+    scripts/macos-defaults.py diff
+
+# ---- private layer, 1Password, secrets, clusters ---------------------------------
+
+# Set up or update a cluster account: push secrets + private data, run the installer there
 cluster HOST:
     scripts/cluster-setup.sh {{HOST}}
 
-# private layer (AlanSynn/terminal-private): clone or fast-forward with GitHub auth
+# Private layer (AlanSynn/terminal-private): clone or fast-forward with GitHub auth
 private:
     scripts/private-layer.sh pull
 
 private-status:
     scripts/private-layer.sh status
 
-# copy the private layer's data.json to a cluster (no GitHub credential needed there)
+# Copy the private layer's data.json to a cluster (no GitHub credential needed there)
 private-push HOST:
     scripts/private-layer.sh push {{HOST}}
-
-# fail if a value from the local private layer appears in this public repo
-public-boundary:
-    scripts/verify-public-boundary.sh
 
 # 1Password: app integration, SSH agent, GitHub key and secret references (no values)
 op-status:
     scripts/onepassword.sh status
 
-# create the GitHub SSH key in 1Password (once), write its public half, register it on GitHub
+# Create the GitHub SSH key in 1Password (once), write its public half, register it on GitHub
 op-github-key:
     scripts/onepassword.sh github-key
 
-# copy secrets from ~/.config/secrets/env into 1Password and record op:// references privately
+# Copy secrets from ~/.config/secrets/env into 1Password and record op:// references privately
 op-store-secrets:
     scripts/onepassword.sh store-secrets
 
+# Secrets file status: names, modes, plaintext leftovers (never values)
 secrets-status:
     scripts/secrets.sh status
 
@@ -153,7 +120,7 @@ secrets-status:
 secrets-migrate:
     scripts/secrets.sh migrate
 
-# Fill ~/.config/secrets/env from 1Password references in ~/.config/secrets/refs
+# Fill ~/.config/secrets/env from the private layer's 1Password references
 secrets-pull:
     scripts/secrets.sh pull
 
@@ -161,15 +128,87 @@ secrets-pull:
 secrets-push HOST:
     scripts/secrets.sh push '{{HOST}}'
 
-# What chezmoi would change here, without values (status letters only)
-drift:
-    chezmoi status --source . --exclude externals,scripts || true
+# Reconcile the agent layer (coresearch host install, private repos); safe to re-run
+agents:
+    scripts/agent-layer.sh
 
-# Check curated manifests and backup manifest consistency
+agents-dry-run:
+    scripts/agent-layer.sh --dry-run
+
+# ---- chezmoi ---------------------------------------------------------------------
+
+chezmoi-data:
+    chezmoi data --source .
+
+# Dotfile diff without external archives (secret-shaped values redacted)
+chezmoi-diff:
+    chezmoi diff --source . --exclude externals | (. scripts/lib/redact.sh; redact_stream) || true
+
+# Dotfile diff including external archives (secret-shaped values redacted)
+chezmoi-diff-full:
+    chezmoi diff --source . | (. scripts/lib/redact.sh; redact_stream) || true
+
+chezmoi-apply:
+    chezmoi apply --source .
+
+# ---- checks ----------------------------------------------------------------------
+
+# Every repo check that needs no network or Docker
+verify: secret-scan public-boundary shell-syntax manifest-check backup-smoke installer-smoke render-matrix-offline
+
+shell-syntax:
+    bash -n get.sh install.sh bootstrap.sh scripts/*.sh scripts/lib/*.sh test/*.sh
+    python3 -m py_compile scripts/*.py scripts/agents/*.py
+
+shellcheck:
+    if command -v shellcheck >/dev/null 2>&1; then shellcheck get.sh install.sh bootstrap.sh scripts/*.sh scripts/lib/*.sh test/*.sh; else echo "shellcheck not installed; skipping"; fi
+
+# High-confidence secrets in tracked files
+secret-scan:
+    scripts/verify-no-secrets.sh
+
+# Fail if a value from the local private layer appears in this public repo
+public-boundary:
+    scripts/verify-public-boundary.sh
+
+# Privacy review of tracked content; findings are warnings
+public-audit:
+    scripts/audit-public-readiness.sh --report
+
+public-audit-strict:
+    scripts/audit-public-readiness.sh --strict
+
 manifest-check:
     test/manifest-consistency.sh
 
-# Exercise dry-run user-data backup and restore safety checks
+installer-smoke:
+    test/installer-smoke.sh
+
+# Clean-home acceptance: every host class rendered into a temp HOME (downloads externals)
+render-matrix:
+    test/render-matrix.sh
+
+render-matrix-offline:
+    WB_RENDER_EXTERNALS=0 test/render-matrix.sh
+
+# Managed terminal dotfiles against this Mac's live home
+terminal-parity:
+    test/terminal-parity.sh
+
+# From scratch: the one-liner twice in a rootless Rocky 9 container (Docker, network)
+cluster-e2e:
+    test/cluster-e2e.sh
+
+# Orca still imports seeded settings on first start (Docker, network; run after bumping Orca)
+orca-seed:
+    test/orca-seed.sh
+
+# Ubuntu laptop preview in Docker
+ubuntu-smoke:
+    docker build -f test/docker/Dockerfile.ubuntu -t workstation-bootstrap-ubuntu-smoke .
+
+# ---- external-drive backup --------------------------------------------------------
+
 backup-smoke:
     test/backup-plan-dry-run.sh
 
@@ -184,31 +223,3 @@ backup-apply DRIVE:
 # Dry-run restoring user directory backup into a staging directory
 restore-plan DRIVE:
     scripts/restore-user-dirs.sh --drive '{{DRIVE}}' --dry-run
-
-# Build Ubuntu Docker smoke image
-ubuntu-smoke:
-    docker build -f test/docker/Dockerfile.ubuntu -t workstation-bootstrap-ubuntu-smoke .
-
-# Compare managed terminal dotfiles against the current Mac home directory
-terminal-parity:
-    test/terminal-parity.sh
-
-# Audit whether tracked content is safe to publish publicly; privacy findings are warnings
-public-audit:
-    scripts/audit-public-readiness.sh --report
-
-# Strict public audit; fails on privacy/public-surface findings too
-public-audit-strict:
-    scripts/audit-public-readiness.sh --strict
-
-# Audit operational risks that matter even when the repo remains private
-private-risk-audit:
-    scripts/audit-private-risk.sh --report
-
-# Run private-risk audit parser regression tests
-private-risk-audit-self-test:
-    scripts/audit-private-risk.sh --self-test
-
-# Strict private risk audit; fails while HIGH operational risks remain
-private-risk-audit-strict:
-    scripts/audit-private-risk.sh --strict

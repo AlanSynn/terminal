@@ -73,6 +73,9 @@ check_common() {  # name home
     [[ -e "$home/$f" ]] || fail "$name: missing $f"
   done
   sh -n "$home/.config/shell/env.sh" || fail "$name: env.sh syntax"
+  for f in get.sh install.sh bootstrap.sh Justfile README.md AGENTS.md scripts packages docs test; do
+    [[ ! -e "$home/$f" ]] || fail "$name: repo tooling $f landed in the home directory"
+  done
   for f in .claude/settings.json .config/coresearch/skills.json .config/opencode/opencode.json; do
     pyjson "$home/$f" || fail "$name: $f is not valid JSON"
   done
@@ -123,7 +126,7 @@ check_tmux_vim() {  # name home
 data='{"hostclass":"laptop-mac","site":"","workspace_root":"/nonexistent/ws"}'
 if home="$(render laptop-mac "$data")"; then
   check_common laptop-mac "$home" "$data"
-  for f in .zshrc .zshenv .zprofile .config/ghostty/config.ghostty .local/bin/glm-latest-sync; do
+  for f in .zshrc .zshenv .zprofile .config/ghostty/config.ghostty .local/bin/glm-latest-sync .orca/keybindings.json; do
     [[ -e "$home/$f" ]] || fail "laptop-mac: missing $f"
   done
   [[ ! -e "$home/.bashrc" ]] || fail "laptop-mac: .bashrc should stay unmanaged on laptops"
@@ -175,7 +178,7 @@ if home="$(render cluster-pace "$data" pace_symlinks)"; then
   for d in .vim .pi .local; do
     [[ -L "$home/$d" ]] || fail "cluster-pace: ~/$d was a symlink and is no longer one"
   done
-  for f in .zshrc .zshenv .zprofile .config/ghostty; do
+  for f in .zshrc .zshenv .zprofile .config/ghostty .orca; do
     [[ ! -e "$home/$f" ]] || fail "cluster-pace: $f should not be installed on clusters"
   done
   for f in .bashrc .bash_profile .config/shell/cache-ensure.sh .config/shell/ssh-agent.sh; do
