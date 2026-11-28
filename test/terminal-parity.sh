@@ -4,6 +4,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/log.sh
 . "$ROOT_DIR/scripts/lib/log.sh"
+# shellcheck source=scripts/lib/redact.sh
+. "$ROOT_DIR/scripts/lib/redact.sh"
 
 command -v chezmoi >/dev/null 2>&1 || die "chezmoi is required for terminal parity checks"
 
@@ -20,7 +22,7 @@ compare_rendered() {
   fi
   if ! chezmoi execute-template -S "$ROOT_DIR" -f "$ROOT_DIR/$source_rel" | diff -u "$dest" - >"$DIFF_FILE"; then
     error "terminal parity mismatch: $source_rel -> $dest"
-    cat "$DIFF_FILE"
+    redact_stream < "$DIFF_FILE"
     failures=$((failures + 1))
   fi
 }
@@ -34,30 +36,48 @@ compare_plain() {
   fi
   if ! diff -u "$dest" "$ROOT_DIR/$source_rel" >"$DIFF_FILE"; then
     error "terminal parity mismatch: $source_rel -> $dest"
-    cat "$DIFF_FILE"
+    redact_stream < "$DIFF_FILE"
     failures=$((failures + 1))
   fi
 }
 
+# Shell (zsh on the Mac; the cluster bash files are checked by test/render-matrix.sh)
 compare_rendered "dot_zshrc.tmpl" "$HOME/.zshrc"
-compare_rendered "dot_zshrc.alan.tmpl" "$HOME/.zshrc.alan"
+compare_rendered "dot_zprofile.tmpl" "$HOME/.zprofile"
+compare_plain "private_dot_zshenv" "$HOME/.zshenv"
+compare_rendered "private_dot_config/shell/env.sh.tmpl" "$HOME/.config/shell/env.sh"
+compare_plain "private_dot_config/shell/interactive.sh" "$HOME/.config/shell/interactive.sh"
+
+# Terminal, editor, prompt
+compare_rendered "dot_tmux.conf.tmpl" "$HOME/.tmux.conf"
+compare_plain "dot_vimrc" "$HOME/.vimrc"
+compare_plain "private_dot_config/nvim/init.vim" "$HOME/.config/nvim/init.vim"
+compare_plain "private_dot_config/starship.toml" "$HOME/.config/starship.toml"
+compare_plain "private_dot_config/ghostty/config.ghostty" "$HOME/.config/ghostty/config.ghostty"
+compare_plain "private_dot_config/ghostty/themes/catppuccin-latte.conf" "$HOME/.config/ghostty/themes/catppuccin-latte.conf"
+
+# Git, ssh, gpg
+compare_rendered "dot_gitconfig.tmpl" "$HOME/.gitconfig"
+compare_plain "private_dot_config/git/ignore" "$HOME/.config/git/ignore"
 compare_rendered "private_dot_ssh/config.tmpl" "$HOME/.ssh/config"
+# ssh host aliases live in the private layer (~/.config/terminal-private/ssh), not in this repo.
 compare_rendered "private_dot_gnupg/gpg-agent.conf.tmpl" "$HOME/.gnupg/gpg-agent.conf"
 
-compare_plain "dot_shell.alan" "$HOME/.shell.alan"
-compare_plain "dot_tmux.conf" "$HOME/.tmux.conf"
-compare_plain "dot_tmux.conf.local" "$HOME/.tmux.conf.local"
-compare_plain "dot_gitconfig" "$HOME/.gitconfig"
-compare_plain "dot_gitignore" "$HOME/.gitignore"
+# Misc dotfiles
 compare_plain "dot_condarc" "$HOME/.condarc"
 compare_plain "dot_clang-format" "$HOME/.clang-format"
-compare_plain "private_dot_config/git/ignore" "$HOME/.config/git/ignore"
-compare_plain "dot_vimrc" "$HOME/.vimrc"
-compare_plain "dot_fzf.zsh" "$HOME/.fzf.zsh"
 compare_plain "private_dot_local/bin/env" "$HOME/.local/bin/env"
-compare_plain "private_dot_ssh/configs/personal/aws" "$HOME/.ssh/configs/personal/aws"
-compare_plain "private_dot_ssh/configs/gatech/nersc" "$HOME/.ssh/configs/gatech/nersc"
-compare_plain "private_dot_ssh/configs/gatech/gatech" "$HOME/.ssh/configs/gatech/gatech"
+compare_plain "private_dot_local/bin/executable_glm-latest-sync" "$HOME/.local/bin/glm-latest-sync"
+
+# Agent layer: whole files owned by this repo (shared settings files are fill-only merges,
+# checked by `chezmoi verify`/render-matrix instead of byte comparison)
+compare_plain "dot_ccv.sh" "$HOME/.ccv.sh"
+compare_plain "dot_ccv-providers.sh" "$HOME/.ccv-providers.sh"
+compare_plain "dot_claude/executable_statusline.py" "$HOME/.claude/statusline.py"
+compare_plain "dot_claude/themes/catppuccin-latte.json" "$HOME/.claude/themes/catppuccin-latte.json"
+compare_plain "dot_codex/astra.config.toml" "$HOME/.codex/astra.config.toml"
+compare_plain "dot_codex/ultra.config.toml" "$HOME/.codex/ultra.config.toml"
+compare_rendered "private_dot_config/coresearch/skills.json.tmpl" "$HOME/.config/coresearch/skills.json"
 
 if [[ "$failures" -gt 0 ]]; then
   die "terminal parity failed with $failures mismatch(es)"

@@ -30,6 +30,10 @@ check_sorted_unique() {
 check_no_duplicates "VS Code manifest" "$ROOT_DIR/packages/vscode-extensions.txt"
 check_sorted_unique "VS Code manifest" "$ROOT_DIR/packages/vscode-extensions.txt"
 
+if grep -R '^[[:space:]]*tap "homebrew/bundle"' "$ROOT_DIR"/packages/Brewfile.* >/dev/null 2>&1; then
+  die "Brewfiles must not tap deprecated homebrew/bundle; brew bundle is built into Homebrew"
+fi
+
 if ! active_lines "$ROOT_DIR/packages/vscode-extensions.txt" | awk '$0 !~ /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/ { print; bad=1 } END { exit bad }'; then
   die "VS Code manifest contains malformed extension IDs"
 fi
