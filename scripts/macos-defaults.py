@@ -159,9 +159,12 @@ def cmd_capture():
 
 
 def differences(data, home):
+    """Catalog keys whose live value differs from the data; keys outside CATALOG are ignored."""
     for domain, values in sorted(data.items()):
         current = export(domain)
         for key, want in sorted(values.items()):
+            if key not in CATALOG.get(domain, ()):
+                continue
             want_native = from_portable(domain, key, want, home)
             have = current.get(key)
             if want is None and key not in current:
