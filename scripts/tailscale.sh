@@ -85,7 +85,7 @@ login() {
     key_file="$(mktemp)"; chmod 600 "$key_file"
     if with_timeout "${OP_WAIT:-30}" op read "$ref" > "$key_file" 2>/dev/null && [[ -s "$key_file" ]]; then
       info "logging in with the auth key from 1Password"
-      sudo_ts up --auth-key="file:$key_file" "${args[@]}" || true
+      sudo_ts up --auth-key="file:$key_file" ${args[@]+"${args[@]}"} || true
       rm -f "$key_file"
       return 0
     fi
@@ -94,7 +94,7 @@ login() {
   fi
   tty_ok || { warn "Tailscale needs a login; run 'just tailscale' from a terminal"; return 1; }
   info "log in through the browser (your tailnet uses GitHub; 1Password can fill it)"
-  sudo_ts up "${args[@]}" < /dev/tty
+  sudo_ts up ${args[@]+"${args[@]}"} < /dev/tty
 }
 
 cmd_up() {
@@ -118,8 +118,9 @@ cmd_up() {
     success "on tailnet ${name:-?} as $(ts status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
   fi
   local -a sets=()
-  mapfile -t sets < <(private_field set)
-  if [[ ${#sets[@]} -gt 0 && -n "${sets[0]}" ]]; then
+  local s
+  while IFS= read -r s; do [[ -n "$s" ]] && sets+=("$s"); done < <(private_field set)
+  if [[ ${#sets[@]} -gt 0 ]]; then
     sudo_ts set "${sets[@]}" && success "tailscale set ${sets[*]}"
   fi
 }

@@ -153,7 +153,7 @@ PY
 
   rsync_cmd=(rsync -a --human-readable --itemize-changes)
   [[ "$APPLY" == "0" ]] && rsync_cmd+=(--dry-run)
-  for exclude_file in "${exclude_files[@]}"; do
+  for exclude_file in ${exclude_files[@]+"${exclude_files[@]}"}; do
     [[ -n "$exclude_file" ]] || continue
     exclude_path="$ROOT_DIR/backup/excludes/$exclude_file"
     [[ -f "$exclude_path" ]] || die "missing exclude file for $id: $exclude_path"
