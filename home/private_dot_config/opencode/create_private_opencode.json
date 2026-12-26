@@ -1,4 +1,15 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "zai-coding-plan/glm-5.4"
+  "model": "zai-coding-plan/glm-5.4",
+  "providers": {
+    "openai": {
+      "models": {
+        "gpt-6.2-astra": {
+          "settings": {
+            "reasoningEffort": "xhigh"
+          }
+        }
+      }
+    }
+  }
 }

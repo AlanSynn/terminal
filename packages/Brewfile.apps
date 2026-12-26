@@ -36,6 +36,8 @@ brew "bat"
 brew "bazel"
 # Python code formatter
 brew "black"
+# Change macOS display brightness from the command-line
+brew "brightness"
 # Incredibly fast JavaScript runtime, bundler, test runner, and package manager
 brew "bun"
 # Freely available high-quality data compressor
@@ -60,6 +62,8 @@ brew "curl"
 brew "dbxcli"
 # Isolated development environments using Docker
 brew "docker-compose"
+# QR Code generation
+brew "qrencode"
 # High-performance, asynchronous messaging library
 brew "zeromq"
 # Play, record, convert, and stream many audio and video codecs
@@ -68,8 +72,6 @@ brew "ffmpeg-full", link: true
 brew "flyctl"
 # Fast and simple Node.js version manager
 brew "fnm"
-# Interpreted, interactive, object-oriented programming language
-brew "python@3.14"
 # Open-source alternative to the OpenGL Utility Toolkit (GLUT) library
 brew "freeglut"
 # PDF rendering library (based on the xpdf-3.0 code base)
@@ -94,6 +96,8 @@ brew "gnu-sed"
 brew "gnu-tar"
 # Open source programming language to build simple/reliable/efficient software
 brew "go"
+# Library to render SVG files using Cairo
+brew "librsvg"
 # GNU grep, egrep and fgrep
 brew "grep"
 # Client library for huggingface.co hub
@@ -112,6 +116,8 @@ brew "irrlicht"
 brew "ispc"
 # Template-free customization of Kubernetes YAML manifests
 brew "kustomize"
+# Control external displays (USB-C/DisplayPort Alt Mode) using DDC/CI on M1 Macs
+brew "m1ddc"
 # Utility for directing compilation
 brew "make"
 # Easily convert Marp Markdown files into static HTML/CSS, PDF, PPT and images
@@ -154,6 +160,8 @@ brew "pre-commit"
 brew "pure"
 # Interpreted, interactive, object-oriented programming language
 brew "python@3.11"
+# Interpreted, interactive, object-oriented programming language
+brew "python@3.14"
 # Tools for and transforming and inspecting PDF files
 brew "qpdf"
 # Ruby version manager
@@ -219,8 +227,6 @@ brew "supabase/tap/supabase", trusted: true
 cask "adobe-creative-cloud"
 # Screen mirroring receiver
 cask "airserver"
-# Terminal interface for Antigravity agents
-cask "antigravity-cli"
 # Application uninstaller
 cask "appcleaner"
 # Compact TeX distribution as alternative to the full TeX Live / MacTeX
@@ -336,6 +342,7 @@ vscode "yongke.latex-wordcount"
 vscode "yzhang.markdown-all-in-one"
 cargo "cargo-audit"
 cargo "tauri-cli"
+uv "google-colab-cli"
 uv "modal"
 uv "ruff"
 npm "cf"

@@ -75,3 +75,5 @@ secrets.json
 # opencode
 .sisyphus/
 .opencode/
+
+**/.claude/.cc-writes/

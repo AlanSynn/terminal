@@ -123,20 +123,26 @@ DROP = {"machineName", "workspaceDir", "workspaceDirHistory", "floatingTerminalC
         "httpProxyBypassRules", "androidSdkPath", "mobilePairingCustomAddress",
         "mobilePairingCustomAddresses", "pluginConsents", "prBotAuthorOverrides",
         "defaultRepoSelection", "defaultLinearTeamSelection", "mobileEmulatorDefaultDeviceUdid",
-        "localAccountWslDistro", "terminalWindowsWslDistro", "minimaxEndpoint", "minimaxUsageModels"}
+        "localAccountWslDistro", "terminalWindowsWslDistro", "minimaxEndpoint", "minimaxUsageModels",
+        "agentDefaultEnv"}
 def keep(settings):
     return {k: v for k, v in sorted(settings.items()) if k not in DROP and not DROP_RE.search(k)}
 '
 
-current_settings() {  # print this machine's Orca settings JSON (read-only copy of the DB)
-  local root db tmp
-  root="$(orca_data_root)"
-  db="$root/profiles/local-default/profile-state.db"
-  [[ -f "$db" ]] || return 1
+profile_db() { printf '%s\n' "$(orca_data_root)/profiles/local-default/profile-state.db"; }
+
+# Print this machine's Orca settings JSON. Read from a copy: SQLite cannot open Orca's WAL
+# database read-only while Orca has it closed, and nothing here may write to the original.
+current_settings() {
+  local db f tmp rc=0
+  db="$(profile_db)"
   tmp="$(mktemp -d)"
-  sqlite3 "file:$db?mode=ro" ".backup '$tmp/ps.db'" 2>/dev/null || { rm -rf "$tmp"; return 1; }
-  sqlite3 "$tmp/ps.db" "select payload from profile_state_documents where domain='settings'"
+  for f in "$db" "$db-wal"; do
+    if [[ -f "$f" ]]; then cp "$f" "$tmp/"; fi
+  done
+  sqlite3 "$tmp/profile-state.db" "select payload from profile_state_documents where domain='settings'" || rc=1
   rm -rf "$tmp"
+  return "$rc"
 }
 
 cmd_capture() {
@@ -157,7 +163,8 @@ for p in sorted(plugins, key=lambda p: p["pluginKey"]):
 ' > "$PLUGINS.tmp" && mv "$PLUGINS.tmp" "$PLUGINS"
   success "plugins: $(grep -cv '^#' "$PLUGINS") in ${PLUGINS#"$ROOT_DIR"/}"
   local json
-  json="$(current_settings)" || { warn "no Orca profile database here; settings not captured"; return 0; }
+  [[ -f "$(profile_db)" ]] || { warn "no Orca profile database here; settings not captured"; return 0; }
+  json="$(current_settings)" || die "could not read the settings in $(profile_db)"
   [[ -d "$WB_PRIVATE_DIR/.git" ]] || { warn "no private layer clone; Orca settings not captured (just private)"; return 0; }
   (umask 077; mkdir -p "$(dirname "$PRIVATE_SETTINGS")")
   printf '%s' "$json" | python3 -c "$settings_filter_py"'
@@ -171,7 +178,8 @@ print("[OK] settings: %d captured into the private layer (orca/settings.json)" %
 cmd_settings_diff() {
   [[ -f "$PRIVATE_SETTINGS" ]] || { info "no captured Orca settings in the private layer"; return 0; }
   local json
-  json="$(current_settings)" || { info "Orca has no profile here yet; settings are seeded on first setup"; return 0; }
+  [[ -f "$(profile_db)" ]] || { info "Orca has no profile here yet; settings are seeded on first setup"; return 0; }
+  json="$(current_settings)" || die "could not read the settings in $(profile_db)"
   printf '%s' "$json" | python3 -c "$settings_filter_py"'
 here = keep(json.load(sys.stdin)); want = json.load(open(sys.argv[1]))
 diff = [k for k in want if here.get(k) != want[k]]

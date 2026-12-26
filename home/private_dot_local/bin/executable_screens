@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""screens off|on|status: darken this Mac's screens without display sleep or the lock screen.
+
+  off      built-in panel brightness 0 + external monitor luminance 0 (DDC/CI)
+  on       restore the values saved by `off` (0.6 and 50 when nothing was saved)
+  status   print both values
+
+Nothing here puts a display to sleep, so macOS keeps the session unlocked and every
+process (agents, browsers, GUI automation) keeps running. The panel goes through the
+private DisplayServices framework, the same call the brightness keys use; the external
+monitor needs `m1ddc` (brew install m1ddc). macOS never treats brightness 0 as display
+sleep, so the screens stay on until `off` is undone.
+"""
+import ctypes
+import json
+import os
+import subprocess
+import sys
+
+STATE = os.path.expanduser("~/.cache/screens-state.json")
+DEFAULT_PANEL, DEFAULT_EXTERNAL = 0.6, 50
+
+CG = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+CG.CGGetOnlineDisplayList.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32)]
+CG.CGGetOnlineDisplayList.restype = ctypes.c_int32
+CG.CGDisplayIsBuiltin.argtypes = [ctypes.c_uint32]
+CG.CGDisplayIsBuiltin.restype = ctypes.c_int32
+
+DS = ctypes.CDLL("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices")
+DS.DisplayServicesGetBrightness.argtypes = [ctypes.c_uint32, ctypes.POINTER(ctypes.c_float)]
+DS.DisplayServicesGetBrightness.restype = ctypes.c_int
+DS.DisplayServicesSetBrightness.argtypes = [ctypes.c_uint32, ctypes.c_float]
+DS.DisplayServicesSetBrightness.restype = ctypes.c_int
+
+
+def builtin_display():
+    ids = (ctypes.c_uint32 * 16)()
+    count = ctypes.c_uint32(0)
+    err = CG.CGGetOnlineDisplayList(16, ids, ctypes.byref(count))
+    if err:
+        raise RuntimeError(f"CGGetOnlineDisplayList error {err}")
+    for i in range(count.value):
+        if CG.CGDisplayIsBuiltin(ids[i]):
+            return ids[i]
+    raise RuntimeError("no built-in display")
+
+
+def panel(value=None):
+    did = builtin_display()
+    if value is None:
+        v = ctypes.c_float(-1)
+        err = DS.DisplayServicesGetBrightness(did, ctypes.byref(v))
+        if err:
+            raise RuntimeError(f"DisplayServicesGetBrightness error {err}")
+        return round(v.value, 4)
+    err = DS.DisplayServicesSetBrightness(did, ctypes.c_float(value))
+    if err:
+        raise RuntimeError(f"DisplayServicesSetBrightness error {err}")
+    return panel()
+
+
+def external_ddc(value=None):
+    """Luminance of the first named external display, over DDC/CI with m1ddc."""
+    listing = subprocess.run(["m1ddc", "display", "list"], capture_output=True, text=True, timeout=30)
+    number = None
+    for line in listing.stdout.splitlines():
+        if line.startswith("[") and "Unknown Display" not in line:
+            number = line[1:line.index("]")]
+    if number is None:
+        return None
+    args = ["m1ddc", "get", "luminance", "-d", number] if value is None else ["m1ddc", "set", "luminance", str(value), "-d", number]
+    out = subprocess.run(args, capture_output=True, text=True, timeout=30)
+    if out.returncode:
+        raise RuntimeError(f"m1ddc: {out.stderr.strip() or out.stdout.strip()}")
+    return None if value is not None else int(out.stdout.strip().splitlines()[-1])
+
+
+def read_state():
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def write_state(state):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    with open(STATE, "w") as f:
+        json.dump(state, f)
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "status"
+    problems = []
+    if cmd == "status":
+        print(f"panel {panel()}")
+        print(f"external {external_ddc()}")
+    elif cmd == "off":
+        state = read_state()
+        state.setdefault("panel", panel())
+        state.setdefault("external", external_ddc())
+        write_state(state)
+        print(f"panel -> {panel(0.0)}")
+        try:
+            external_ddc(0)
+            print("external -> 0")
+        except Exception as e:  # noqa: BLE001 - report and keep going
+            problems.append(str(e))
+    elif cmd == "on":
+        state = read_state()
+        level = float(argv[2]) if len(argv) > 2 else None
+        panel_level = level if level is not None else float(state.get("panel") or DEFAULT_PANEL)
+        external_level = int(level * 100) if level is not None else int(state.get("external") or DEFAULT_EXTERNAL)
+        print(f"panel -> {panel(panel_level)}")
+        try:
+            external_ddc(external_level)
+            print(f"external -> {external_ddc()}")
+        except Exception as e:  # noqa: BLE001
+            problems.append(str(e))
+    else:
+        sys.exit(__doc__)
+    for p in problems:
+        print(f"warning: {p}", file=sys.stderr)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv))
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"screens: {e}")

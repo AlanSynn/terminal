@@ -2,8 +2,8 @@
 """Fill-only merge for JSON settings files shared with other writers (chezmoi modify_ helper).
 
 Reads the current file from stdin and a spec (JSON) from the WB_MERGE_SPEC environment
-variable, writes the result to stdout. The file's other writers (the tool itself, Orca,
-coresearch, /config and /effort) stay authoritative:
+variable, writes the result to stdout. The file's other writers (the tool itself with its
+/config and /effort, Orca) stay authoritative:
 
   defaults      deep-merged; a key that already exists keeps its value
   union         {"a.b": [...]} appends missing items to the list at that dotted path

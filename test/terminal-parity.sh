@@ -68,6 +68,7 @@ compare_plain "dot_condarc" "$HOME/.condarc"
 compare_plain "dot_clang-format" "$HOME/.clang-format"
 compare_plain "private_dot_local/bin/env" "$HOME/.local/bin/env"
 compare_plain "private_dot_local/bin/executable_glm-latest-sync" "$HOME/.local/bin/glm-latest-sync"
+compare_plain "private_dot_local/bin/executable_screens" "$HOME/.local/bin/screens"
 
 # Agent layer: whole files owned by this repo (shared settings files are fill-only merges,
 # checked by `chezmoi verify`/render-matrix instead of byte comparison)

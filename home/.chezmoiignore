@@ -20,6 +20,7 @@ key/
 {{- if ne .chezmoi.os "darwin" }}
 Library
 Library/**
+.local/bin/screens
 {{- end }}
 
 {{- $hc := includeTemplate "hostclass" . | trim }}

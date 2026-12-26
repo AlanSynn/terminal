@@ -56,6 +56,7 @@ private_fixture() {  # a stand-in private layer (dummy values only)
   cat > "$p/data.json" <<'JSON'
 {
   "claude": {"automode_environment": {"laptop": ["$defaults", "**Fixture**: private laptop trust text"]}},
+  "skills": {"own-skill": "skills/own"},
   "repos": [{"name": "fixture", "url": "https://example.invalid/fixture.git", "dir": "fixture-repo",
              "clone_on": ["laptop-mac"], "skills": {"fixture-skill": "skills/fx"}}]
 }
@@ -77,7 +78,7 @@ check_common() {  # name home
   for f in get.sh install.sh bootstrap.sh Justfile README.md AGENTS.md scripts packages docs test; do
     [[ ! -e "$home/$f" ]] || fail "$name: repo tooling $f landed in the home directory"
   done
-  for f in .claude/settings.json .config/coresearch/skills.json .config/opencode/opencode.json; do
+  for f in .claude/settings.json .config/coresearch/skills.json .config/opencode/opencode.json .config/opencode/cli.json; do
     pyjson "$home/$f" || fail "$name: $f is not valid JSON"
   done
   if [[ -e "$home/.pi/agent/settings.json" ]]; then pyjson "$home/.pi/agent/settings.json" || fail "$name: pi settings JSON"; fi
@@ -145,7 +146,7 @@ if home="$(render laptop-mac-private "$data" private_fixture)"; then
   check_common laptop-mac-private "$home" "$data"
   grep -q 'Include ~/.config/terminal-private/ssh/\*.conf' "$home/.ssh/config" || fail "laptop-mac-private: ssh config does not include the private layer"
   automode_env "$home/.claude/settings.json" | grep -q 'private laptop trust text' || fail "laptop-mac-private: private trust text not used"
-  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d=={"fixture-skill":"/nonexistent/ws/fixture-repo/skills/fx"} else 1)' \
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d=={"fixture-skill":"/nonexistent/ws/fixture-repo/skills/fx","own-skill":"~/.config/terminal-private/skills/own"} else 1)' \
     "$home/.config/coresearch/skills.json" || fail "laptop-mac-private: skills.json $(cat "$home/.config/coresearch/skills.json")"
   success "laptop-mac with private layer rendered"
 fi

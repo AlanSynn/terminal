@@ -74,11 +74,12 @@ Variables for automation (the menu needs none of them):
 | Part | Goes to | Applied on other machines by |
 | --- | --- | --- |
 | macOS preferences (catalog in `scripts/macos-defaults.py`) | `home/.chezmoidata/macos_defaults.json` | chezmoi script when the data changes; `just macos-diff` shows differences |
-| Homebrew state beyond the essentials | `packages/Brewfile.apps` | `just apps` (optional) |
+| Homebrew state beyond the essentials, without uv tools installed from a local checkout | `packages/Brewfile.apps` | `just apps` (optional) |
 | Orca plugins | `packages/orca-plugins.txt` | setup step 10 / `just orca` |
 | Orca keybindings | `home/private_dot_orca/keybindings.json` | chezmoi |
 | Orca settings (filtered) | private layer `orca/settings.json` | seeded on a fresh install; `just orca-diff` elsewhere |
 | dotfiles | listed only; `chezmoi re-add ~/PATH` copies one back | chezmoi |
+| agent defaults (models, effort, theme) | listed only; edit `home/.chezmoidata/agents.json` | fill-only merges: a new machine gets them, an existing value stays |
 
 Review with `git diff`, commit, push. The private layer is its own repo: commit and push there too.
 

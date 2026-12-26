@@ -1,7 +1,7 @@
 #!/bin/sh
-{{- /* ~/.claude/settings.json is shared with Claude Code itself (/config, /effort), coresearch
-       (ask rules, effort) and Orca (hooks on the Mac). Fill-only merge: see
-       scripts/agents/merge_json.py and .chezmoidata/agents.json. */}}
+{{- /* ~/.claude/settings.json is shared with Claude Code itself (/config, /effort) and Orca
+       (hooks on laptops). Fill-only merge: see scripts/agents/merge_json.py and
+       .chezmoidata/agents.json. */}}
 {{- $hc := includeTemplate "hostclass" . | trim }}
 {{- $site := includeTemplate "site" . | trim }}
 {{- $c := .agents.claude }}

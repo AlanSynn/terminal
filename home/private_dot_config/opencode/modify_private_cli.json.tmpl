@@ -1,0 +1,9 @@
+#!/bin/sh
+{{- /* ~/.config/opencode/cli.json is also written by opencode and by Orca (its plugin). Fill-only
+       merge: see scripts/agents/merge_json.py and .chezmoidata/agents.json. */}}
+WB_MERGE_SPEC=$(cat <<'WB_SPEC_EOF'
+{{ dict "defaults" .agents.opencode_cli.defaults | toJson }}
+WB_SPEC_EOF
+)
+export WB_MERGE_SPEC
+exec python3 "{{ .chezmoi.workingTree }}/scripts/agents/merge_json.py"

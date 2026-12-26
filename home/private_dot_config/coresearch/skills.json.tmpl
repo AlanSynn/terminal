@@ -2,9 +2,15 @@
 {{- $ws := (index . "workspace_root") | default (joinPath .chezmoi.homeDir "Workspace") -}}
 {{- $priv := includeTemplate "private-data" . | fromJson -}}
 {{- /* Skills kept outside coresearch, linked into every agent host by `coresearch host install`.
-       They come from private repos listed in the private layer; on clusters a repo's skills
+       They come from the private layer itself ("skills" in its data.json; laptops only, clusters
+       receive just that file) and from the private repos it lists; on clusters a repo's skills
        are listed only when that repo is cloned there. Without the private layer: {}. */ -}}
 {{- $skills := dict -}}
+{{- if ne $hc "cluster" -}}
+{{-   range $name, $rel := (get $priv "skills" | default dict) -}}
+{{-     $_ := set $skills $name (printf "~/.config/terminal-private/%s" $rel) -}}
+{{-   end -}}
+{{- end -}}
 {{- range $r := (get $priv "repos" | default list) -}}
 {{-   $dir := joinPath $ws (get $r "dir") -}}
 {{-   if or (ne $hc "cluster") (stat $dir) -}}

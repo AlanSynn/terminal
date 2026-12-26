@@ -9,7 +9,8 @@
 #                                 Orca settings       -> private layer orca/settings.json
 #                                 Orca keybindings    -> home/private_dot_orca/keybindings.json
 #   scripts/capture.sh dotfiles   list dotfiles that differ from the repo (`chezmoi re-add`
-#                                 copies the ones you want back)
+#                                 copies the ones you want back) and agent defaults this
+#                                 machine has moved on from
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,16 +25,22 @@ capture_macos() {
 }
 
 # Everything Homebrew knows about here (formulae, casks, App Store apps, VS Code extensions,
-# uv/npm/cargo tools) minus the essentials in packages/Brewfile.
+# uv/npm/cargo tools) minus the essentials in packages/Brewfile and the uv tools installed from a
+# local checkout: elsewhere their names would fetch some other package, and they may be private.
 capture_apps() {
   is_macos || { info "apps: not a Mac; skipped"; return 0; }
   load_homebrew_env || die "Homebrew not found"
   local dump out="$ROOT_DIR/packages/Brewfile.apps"
   dump="$(mktemp)"
   brew bundle dump --file="$dump" --force >/dev/null
-  python3 - "$dump" "$ROOT_DIR/packages/Brewfile" "$out" <<'PY'
-import re, sys
-dump, essentials, out = sys.argv[1:4]
+  python3 - "$dump" "$ROOT_DIR/packages/Brewfile" "$out" "$(uv tool dir 2>/dev/null)" <<'PY'
+import os, re, sys
+dump, essentials, out, uv_tools = sys.argv[1:5]
+
+def from_checkout(name):
+    receipt = os.path.join(uv_tools, name, "uv-receipt.toml")
+    return os.path.exists(receipt) and re.search(r"\b(editable|directory|path) = ", open(receipt).read().split("entrypoints")[0])
+
 entry = re.compile(r'^(\w+)\s+"([^"]+)"')
 have = {m.groups() for m in map(entry.match, open(essentials)) if m}
 lines, pending, kept = [], [], 0
@@ -43,7 +50,7 @@ for line in open(dump):
         continue
     m = entry.match(line)
     short = m and (m.group(1), m.group(2).rsplit("/", 1)[-1])
-    if m and (m.groups() in have or short in have):
+    if m and (m.groups() in have or short in have or m.group(1) == "uv" and from_checkout(m.group(2))):
         pending = []
         continue
     lines += pending + [line]
@@ -77,6 +84,41 @@ capture_dotfiles() {
     info "dotfiles that differ (copy one back with: chezmoi re-add ~/PATH; review templates by hand):"
     printf '%s\n' "$list" | sed 's/^/    /'
   fi
+  agent_defaults
+}
+
+# The agents' settings files keep what the tools wrote (fill-only merges), so chezmoi reports no
+# difference when this machine has moved on from a default, to a newer model for example.
+agent_defaults() {
+  python3 - "$ROOT_DIR/home/.chezmoidata/agents.json" <<'PY'
+import json, os, re, sys
+agents = json.load(open(sys.argv[1]))["agents"]
+files = {".claude/settings.json": agents["claude"]["defaults"], ".codex/config.toml": agents["codex"]["top"],
+         ".pi/agent/settings.json": agents["pi"]["defaults"], ".config/opencode/cli.json": agents["opencode_cli"]["defaults"],
+         ".gemini/antigravity-cli/settings.json": agents["agy"]["defaults"]}
+
+def read(path):
+    text = open(path).read()
+    if path.endswith(".toml"):  # the defaults hold top-level keys with their values as TOML text
+        return dict(re.findall(r"^(\w+)\s*=\s*(.*\S)", re.split(r"^\[", text, flags=re.M)[0], flags=re.M))
+    return json.loads(text)
+
+def differing(default, here, path=""):
+    for key, value in default.items():
+        now = here.get(key) if isinstance(here, dict) else None
+        if isinstance(value, dict):
+            yield from differing(value, now, path + key + ".")
+        elif now != value:
+            yield "%s%s: %s here, %s in the repo" % (path, key, json.dumps(now), json.dumps(value))
+
+lines = ["~/%s %s" % (rel, line) for rel, default in files.items() if os.path.exists(os.path.expanduser("~/" + rel))
+         for line in differing(default, read(os.path.expanduser("~/" + rel)))]
+if lines:
+    print("[INFO] agent defaults that differ (edit home/.chezmoidata/agents.json):")
+    print("\n".join("    " + line for line in lines))
+else:
+    print("[OK] agent defaults: the repo matches this machine")
+PY
 }
 
 case "${1:-all}" in

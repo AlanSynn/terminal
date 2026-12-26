@@ -36,8 +36,11 @@
           "claude-opus-5-5": {
             "effortLevel": "xhigh"
           },
+          "claude-opus-5-6": {
+            "effortLevel": "xhigh"
+          },
           "claude-fable-5-2": {
-            "effortLevel": "high"
+            "effortLevel": "xhigh"
           }
         },
         "autoCompactWindow": 500000,
@@ -131,7 +134,7 @@
     },
     "codex": {
       "top": {
-        "model": "\"gpt-6.2-astra\"",
+        "model": "\"gpt-6.3-astra\"",
         "model_reasoning_effort": "\"xhigh\"",
         "plan_mode_reasoning_effort": "\"max\"",
         "service_tier": "\"default\""
@@ -160,6 +163,19 @@
           "npm:pi-cc-loop",
           "npm:pi-cc-monitor"
         ]
+      }
+    },
+    "agy": {
+      "defaults": {
+        "colorScheme": "tokyo night",
+        "model": "Gemini Neon (XHigh)"
+      }
+    },
+    "opencode_cli": {
+      "defaults": {
+        "theme": {
+          "name": "github"
+        }
       }
     }
   }

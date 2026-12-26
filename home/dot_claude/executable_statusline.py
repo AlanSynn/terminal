@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Claude Code statusline: model | ctx left | 5h limit | dir branch state | PR | clock."""
+"""Claude Code statusline: model effort-level | ctx left | 5h limit | dir branch state | PR | clock.
+
+A red 'thinking off' segment follows the model only when the session reports thinking disabled; an
+enabled session shows nothing for it.
+"""
 import json
 import os
 import re
@@ -157,7 +161,17 @@ def main():
 
     model = d.get("model", {})
     name = model.get("display_name") or model.get("id") or "?"
-    parts.append(f"{C['strong']}{name}{C['reset']}")
+    seg = f"{C['strong']}{name}{C['reset']}"
+    # The effort level follows the model name. Claude Code omits `effort` for a model without the
+    # effort parameter, and then nothing follows the name.
+    eff = (d.get("effort") or {}).get("level")
+    if eff:
+        seg += f" {C['soft']}{eff}{C['reset']}"
+    parts.append(seg)
+
+    # Thinking is expected to stay on, so only a session that reports it disabled gets a segment.
+    if (d.get("thinking") or {}).get("enabled") is False:
+        parts.append(f"{C['bad']}thinking off{C['reset']}")
 
     rem = (d.get("context_window") or {}).get("remaining_percentage")
     if rem is not None:
@@ -192,7 +206,6 @@ def main():
         col = C["warn"] if state == "changes_requested" else C["soft"]
         parts.append(f"{C['strong']}#{pr['number']}{C['reset']}{col}{label}{C['reset']}")
 
-    # Effort and thinking omitted: the input box already shows effort, and thinking is always on.
     print(append_clock(SEP.join(parts), clock()))
 
 
