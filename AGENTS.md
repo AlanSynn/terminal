@@ -58,7 +58,8 @@ exercises the behavior that changed:
 | rendered dotfiles, external plugins, themes | `just render-matrix` |
 | terminal files the source Mac uses | `just terminal-parity`, on the source Mac |
 | installing or rerunning on a cluster | `just cluster-e2e` |
-| Ubuntu setup | `just ubuntu-smoke` (a preview); an install claim needs a real apply in a container |
+| Ubuntu setup | `just ubuntu-smoke` (a preview) |
+| installing on a laptop | push to a `setup-*` branch: `setup.yml` runs the one line on fresh Mac and Ubuntu runners |
 | Orca's first-start import | `just orca-seed` |
 | anything that could expose private data | read the publishable diff, new files included, then `just public-boundary` and `just public-audit` |
 

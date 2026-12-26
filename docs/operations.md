@@ -99,8 +99,9 @@ To copy one more macOS preference, add its key to `CATALOG` in `scripts/macos-de
 
 ```bash
 just bump              # or: just bump orca uv
-just verify && just render-matrix && just cluster-e2e && just orca-seed   # orca-seed when Orca moved
+just verify && just render-matrix
 git commit -am "Move pinned tools to their newest releases"   # plus Lore trailers (AGENTS.md)
+git push origin HEAD:setup-bump   # fresh machines run it (setup.yml); push main when they pass, then delete the branch
 ```
 
 `just bump` resolves the newest release from GitHub's `/releases/latest` redirect (no API, no token), records the
@@ -157,3 +158,4 @@ the private layer. File ownership: [agent-environment.md](agent-environment.md).
 | `just orca-seed` | Orca imports seeded settings on first start | Docker, network |
 | `just ubuntu-smoke` | Ubuntu laptop preview in a container | Docker |
 | `just public-audit` | privacy review of tracked files (warnings) | nothing |
+| push to a `setup-*` branch (`.github/workflows/setup.yml`; also weekly) | the one line, twice, on macOS (Apple silicon and Intel, without the runner's Homebrew) and Ubuntu; `just cluster-e2e`; `just orca-seed` | GitHub |

@@ -52,8 +52,8 @@ just cluster HOST   # set up a cluster account over ssh
   checksums, plugins by commit and agent CLIs by version. `just bump` moves them all; every machine follows.
 - **Captured.** The source Mac is the reference: `just capture` refreshes its preferences, app list and Orca setup in
   the repo and lists dotfiles that drifted. Extra apps stay optional in `packages/Brewfile.apps`.
-- **Checked.** CI renders every host class into an empty home and scans for secrets on each push; container tests
-  run the one-liner from scratch.
+- **Checked.** CI renders every host class into an empty home and scans for secrets on each push. Every week it runs
+  the one line for real on fresh macOS (Apple silicon and Intel), Ubuntu and cluster machines.
 - **Safe to rerun.** Steps converge, and dotfiles that would change are backed up first; if the backup fails,
   nothing is applied. A failed step does not stop the others: downloads retry, and the closing summary names what is
   unfinished with the command that finishes it.

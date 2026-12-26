@@ -1,0 +1,68 @@
+name: setup
+
+# The one-line setup on fresh machines; nothing else runs it on a Mac. Weekly, because a vendor can
+# replace a file or an installer without a commit here. To try a change, push it to a setup-* branch.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: ["setup-**"]
+
+permissions:
+  contents: read
+
+jobs:
+  laptop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      ONE_LINE: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/get.sh
+      WB_REF: ${{ github.ref_name }}
+      WB_INSTALL_ACTION: apply
+      WB_INSTALL_ASSUME_YES: "1"
+    steps:
+      - name: Start like a new Mac, without the runner's Homebrew and tools
+        if: runner.os == 'macOS'
+        run: |
+          sudo mkdir /opt/runner-tools
+          for d in /opt/homebrew /usr/local/*; do
+            if [[ -e "$d" ]]; then sudo mv "$d" /opt/runner-tools/; fi
+          done
+
+      - name: The one line
+        run: /bin/bash -c "$(curl -fsSL "$ONE_LINE")"
+
+      - name: The one line again (every step converges)
+        run: /bin/bash -c "$(curl -fsSL "$ONE_LINE")"
+
+      - name: What a new login shell finds
+        run: |
+          cd ~/Workspace/terminal
+          new() { env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" TERM=dumb PATH=/usr/bin:/bin:/usr/sbin:/sbin "$@"; }
+          new scripts/doctor.sh 2>&1 | tee /tmp/doctor.txt
+          if grep -q WARN /tmp/doctor.txt; then exit 1; fi
+          for c in claude codex opencode pi agy; do printf '%s: ' "$c"; new zsh -lc "$c --version" | head -n 1; done
+
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "https://github.com/${GITHUB_REPOSITORY}" "${GITHUB_SHA}"
+          git checkout -q FETCH_HEAD
+
+      - name: The one line twice in a rootless Rocky 9 account
+        run: test/cluster-e2e.sh
+
+      - name: Orca imports seeded settings on its first start
+        run: test/orca-seed.sh

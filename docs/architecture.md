@@ -16,7 +16,7 @@ repo.
 ```text
 get.sh  install.sh  bootstrap.sh  Justfile   entry, menu, engine, commands (`just --list`, grouped)
 AGENTS.md            the agents' contract (CLAUDE.md imports it)
-.github/workflows/   CI: `just verify` on every push and pull request
+.github/workflows/   `just verify` on every push and pull request; the one line on fresh machines every week
 home/                chezmoi source: everything that lands in ~ (/.chezmoiroot = home)
   .chezmoidata/      hostclasses.yaml (per host class), agents.json (agent defaults),
                      macos_defaults.json (captured macOS preferences)
@@ -78,6 +78,7 @@ Public templates render with public defaults when the private layer is absent an
 | 2026-12-02 | **A failed step does not stop the run.** Every step reports and the run goes on; later steps check what they need, the summary names each unfinished step with its rerun, and a rerun repeats only what is missing. Preflight stops a real run without network before anything changes. | Stopping at the first failure (one flaky download left a half-set-up machine and hid the rest). |
 | 2026-12-02 | **Intel Macs take command-line tools from the pins.** Homebrew moved Intel to support tier 3 in September 2026 and builds no new Intel bottles; 14 of the 15 essential formulae had none (checked 2026-12-02), so each would compile from source. The pinned binaries gained macOS assets, tmux, Neovim and fd included; Homebrew keeps only the casks there. Its installer has refused Intel since September 2026, so setup uses the last version that did not. Homebrew itself will stop running on Intel in or after September 2027; the apps then need pins too. | Source builds through Homebrew (an hour or more, and fragile); a second Brewfile for Intel. |
 | 2026-12-02 | **Antigravity's `agy` is an agent CLI like the others,** pinned as a release binary with the sha512 its update manifest publishes (its installer takes no version and edits shell profiles), instructions and skills from coresearch, auto-update off on clusters. | The vendor installer (unpinned; rewrites `~/.zshrc`); Homebrew's cask (macOS only). |
+| 2026-12-26 | **The one line runs on fresh machines every week** (`setup.yml`: macOS on Apple silicon and Intel, Ubuntu, the cluster container), and on a `setup-*` branch before a change to the setup reaches `main`. micromamba replaced the files of a published release on 2026-12-18; every Linux setup failed from then on, and nothing here noticed until the next push. | Container tests run by hand (no Mac, and only when somebody remembers); accepting a changed file under a pinned version. |
 | 2026-11-28 | **History lives in git.** Retired dotfiles, the Init import tools, inventories and planning documents were deleted; `git log` keeps them. | Keeping them in the tree. |
 
 ## Behaviour preserved per host
