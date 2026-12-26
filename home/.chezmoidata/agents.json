@@ -60,13 +60,11 @@
         "Bash(git -C * push -f*)",
         "Bash(git -C * push * --force*)",
         "Bash(git clean *)",
-        "Bash(rm -rf *.pace/local-analysis*)",
-        "Bash(pace * delete*)"
+        "Bash(rm -rf *.pace/local-analysis*)"
       ],
       "soft_deny": [
         "$defaults",
-        "Bash(rm -rf *.pace/local-analysis*:*)",
-        "Bash(pace * delete:*)"
+        "Bash(rm -rf *.pace/local-analysis*:*)"
       ],
       "automode_environment": {
         "pace-phoenix": [

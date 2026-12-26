@@ -22,8 +22,7 @@ removing an alias, function or setting as cleanup needs evidence that it is unus
   expansions of arrays that can be empty, and do not rely on `USER`. Python on clusters may be 3.6, standard library
   only.
 - Host classes are `laptop-mac`, `laptop-ubuntu` and `cluster`. Clusters are shared, rootless hosts: no sudo,
-  Homebrew, Tailscale or Orca, and tools go to `~/.local/bin`. Commands on a live cluster and transfers to one need
-  the user's go-ahead for that host; local Docker tests are routine. Working repositories live in `~/Workspace`.
+  Homebrew, Tailscale or Orca, and tools go to `~/.local/bin`. Working repositories live in `~/Workspace`.
 
 ## Invariants
 
