@@ -92,7 +92,8 @@ while IFS= read -r f; do
     report "$f: ssh directive '${line:0:12}…' (ssh host data belongs in the private layer)"
   done < <(LC_ALL=C grep -E '^[[:space:]]*(HostName|User)[[:space:]]+[^[:space:]{]' "$f" 2>/dev/null || true)
   while IFS= read -r ip; do
-    case "$ip" in 127.0.0.1|0.0.0.0|255.255.255.255) continue ;; esac
+    # Loopback, wildcard, broadcast, and 1.2.3.N, the usual example (a version in .github/scripts).
+    case "$ip" in 127.0.0.1|0.0.0.0|255.255.255.255|1.2.3.*) continue ;; esac
     report "$f: IPv4 literal '${ip%%.*}.…'"
   done < <(LC_ALL=C grep -oE '(^|[^0-9.])([0-9]{1,3}\.){3}[0-9]{1,3}([^0-9.]|$)' "$f" 2>/dev/null \
             | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | sort -u || true)
