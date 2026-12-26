@@ -65,10 +65,14 @@ export WB_WORKSPACE_ROOT="${WB_WORKSPACE_ROOT:-$HOME/Workspace}"
 info "hostclass=$HOSTCLASS${SITE:+ site=$SITE} dry_run=$DRY_RUN upgrade=$UPGRADE os=$(detect_os) arch=$(detect_arch)"
 
 STEP_INDEX=0
+UNFINISHED=()  # "name|rerun command" for every step that failed or was skipped
 
-run_step() {
-  local name="$1"; shift
-  local status started elapsed
+# One step: it reports its result and the run goes on. A later step checks what it needs
+# itself, so a failure stays where it happened, and the summary at the end names each
+# unfinished step with the command that retries it.
+step() {  # name rerun-command command...
+  local name="$1" rerun="$2" status started elapsed
+  shift 2
   STEP_INDEX=$((STEP_INDEX + 1))
   started=$SECONDS
   info "step $STEP_INDEX start: $name"
@@ -85,18 +89,53 @@ run_step() {
   if [[ "$status" -eq 0 ]]; then
     success "step $STEP_INDEX complete: $name (${elapsed}s)"
   else
-    error "step $STEP_INDEX failed: $name (${elapsed}s, status=$status)"
+    error "step $STEP_INDEX failed: $name (${elapsed}s, status=$status); continuing with the rest"
+    UNFINISHED+=("$name|$rerun")
   fi
-  return "$status"
+  return 0
 }
 
-# Desktop extras (Tailscale, Orca, the login shell) must not keep the rest of the setup from
-# running: a failure is reported, the run goes on, and the summary at the end lists it.
-FAILED_EXTRAS=()
-extra_step() {  # name rerun-command command...
-  local name="$1" rerun="$2"; shift 2
-  run_step "$name" "$@" || FAILED_EXTRAS+=("$name (rerun: $rerun)")
-  return 0
+skip_step() {  # name rerun-command reason
+  STEP_INDEX=$((STEP_INDEX + 1))
+  warn "step $STEP_INDEX skipped: $1 ($3)"
+  UNFINISHED+=("$1|$2")
+}
+
+step_failed() {  # name
+  local u
+  for u in ${UNFINISHED[@]+"${UNFINISHED[@]}"}; do [[ "${u%%|*}" == "$1" ]] && return 0; done
+  return 1
+}
+
+# Problems that would make most steps fail are found before anything changes.
+preflight() {
+  local free_kb
+  if ! curl -fsSI --max-time 15 https://github.com >/dev/null 2>&1; then
+    [[ "$DRY_RUN" == "1" ]] || die "github.com is not reachable: connect to the network, then rerun (nothing has changed)"
+    warn "github.com is not reachable: this preview cannot check downloads"
+  fi
+  if [[ "$LAPTOP" == "1" ]]; then
+    free_kb="$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')"
+    if [[ "$free_kb" =~ ^[0-9]+$ ]] && (( free_kb < 10 * 1024 * 1024 )); then
+      warn "only $((free_kb / 1024 / 1024)) GB free in $HOME; the packages, apps and agent CLIs need about 10 GB"
+    fi
+  fi
+  case "$HOSTCLASS" in
+    laptop-mac)
+      if is_intel_mac; then
+        info "Intel Mac: Homebrew has built no Intel bottles since September 2026, so the command-line tools come from pinned releases in ~/.local/bin and Homebrew installs the apps and fonts"
+      fi
+      if ! find_brew >/dev/null && ! id -Gn | tr ' ' '\n' | grep -qx admin; then
+        warn "$(id -un) is not an administrator, so Homebrew cannot be installed: apps and fonts are skipped and the command-line tools come from pinned releases"
+      fi
+      ;;
+    laptop-ubuntu)
+      if [[ "$DRY_RUN" != "1" && "$(id -u)" -ne 0 ]] && ! sudo -n true 2>/dev/null; then
+        info "apt, Tailscale and Orca need sudo: enter your password once"
+        sudo -v || die "this account cannot use sudo; for a setup without root, run ./install.sh, press c and choose cluster"
+      fi
+      ;;
+  esac
 }
 
 refresh_homebrew_env() {
@@ -121,8 +160,9 @@ login_shell_zsh() {  # Ubuntu laptops log in to zsh like the Mac
   [[ -n "$zsh_path" ]] || { warn "zsh not installed"; return 0; }
   current="$(getent passwd "$(id -un)" | cut -d: -f7)"
   [[ "$current" == "$zsh_path" ]] && { success "login shell: zsh"; return 0; }
-  is_dry_run && { printf '[dry-run] chsh -s %s\n' "$zsh_path"; return 0; }
-  chsh -s "$zsh_path" || warn "could not change the login shell; run: chsh -s $zsh_path"
+  is_dry_run && { printf '[dry-run] sudo chsh -s %s %s\n' "$zsh_path" "$(id -un)"; return 0; }
+  # Through sudo, which the setup already has: chsh on its own asks for the password again.
+  if [[ "$(id -u)" -eq 0 ]]; then chsh -s "$zsh_path"; else sudo chsh -s "$zsh_path" "$(id -un)"; fi
 }
 
 orca_plugins_when_running() {  # start Orca once so its plugins and skills can be set up
@@ -140,10 +180,10 @@ run_chezmoi() {
   if ! command -v chezmoi >/dev/null 2>&1; then
     if [[ "$DRY_RUN" == "1" ]]; then
       warn "chezmoi is not installed yet: the dotfile changes were NOT previewed; they are shown after the tools step runs for real"
-    else
-      warn "chezmoi is not installed yet; rerun after base tools install"
+      return 0
     fi
-    return 0
+    error "chezmoi is not installed (see the packages step); the dotfiles were not applied"
+    return 1
   fi
   if [[ "$DRY_RUN" == "1" ]]; then
     info "chezmoi dry-run (secret-shaped values redacted; external archive contents excluded; use just chezmoi-diff-full for externals)"
@@ -184,12 +224,16 @@ run_chezmoi() {
   # (WB_WORKSPACE_ROOT, default ~/Workspace, sets the workspace directory).
   init_args=(--source "$ROOT_DIR" --promptChoice "$choices" --promptDefaults)
   init_args+=(--promptString "Workspace root=$WB_WORKSPACE_ROOT")
-  chezmoi init "${init_args[@]}"
+  chezmoi init "${init_args[@]}" || { error "chezmoi init failed; nothing was applied"; return 1; }
   backup_before_apply || { error "backup failed; nothing was applied"; return 1; }
   chezmoi_args=(apply --source "$ROOT_DIR")
   if [[ "$ASSUME_YES" == "1" ]]; then
     chezmoi_args+=(--force)
   fi
+  chezmoi "${chezmoi_args[@]}" && return 0
+  # Usually a plugin or theme download that failed; the files already applied stay applied.
+  warn "chezmoi apply did not finish; trying once more"
+  sleep 3
   chezmoi "${chezmoi_args[@]}"
 }
 
@@ -209,10 +253,13 @@ backup_before_apply() {
   success "backed up $n file(s) chezmoi will change: ${dest/#$HOME/~}/home.tar (restore: tar -xf it in ~)"
 }
 
-run_step "workspace" make_workspace
+preflight
+
+step "workspace" "just" make_workspace
+step_failed "workspace" && die "cannot create $WB_WORKSPACE_ROOT, ~/.local/bin and ~/.config; fix the permissions, then rerun"
 pkg_args=("$HOSTCLASS")
 [[ "$UPGRADE" == "1" ]] && pkg_args+=(--upgrade)
-run_step "packages" "$ROOT_DIR/scripts/install-packages.sh" "${pkg_args[@]}"
+step "packages" "just" "$ROOT_DIR/scripts/install-packages.sh" "${pkg_args[@]}"
 refresh_homebrew_env
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
 
@@ -220,59 +267,71 @@ case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$P
 # missing and let the CLIs update themselves (`just update` moves them to the pins).
 agent_args=()
 [[ "$UPGRADE" == "1" || "$HOSTCLASS" == "cluster" ]] && agent_args+=(--upgrade)
-run_step "agent CLIs" "$ROOT_DIR/scripts/install-agent-clis.sh" ${agent_args[@]+"${agent_args[@]}"}
+step "agent CLIs" "just agent-clis" "$ROOT_DIR/scripts/install-agent-clis.sh" ${agent_args[@]+"${agent_args[@]}"}
 
 # Laptops unlock with 1Password: its SSH agent reaches GitHub (private layer, private repos)
-# and its items fill the secrets file. The step guides the one-time app settings and never
-# fails the run; without 1Password the private layer step offers a gh browser login.
+# and its items fill the secrets file. The step guides the one-time app settings; without
+# 1Password the private layer step offers a gh browser login.
 if [[ "$LAPTOP" == "1" ]]; then
-  run_step "1Password" "$ROOT_DIR/scripts/onepassword.sh" unlock
+  step "1Password" "just op-status" "$ROOT_DIR/scripts/onepassword.sh" unlock
   use_1password_agent
 fi
 
 # Private layer (AlanSynn/terminal-private): fetched with GitHub auth on laptops; clusters get
 # a copy pushed from a laptop (`just cluster HOST`) and hold no GitHub credential for it.
 if [[ "$LAPTOP" == "1" ]]; then
-  run_step "private layer" "$ROOT_DIR/scripts/private-layer.sh" pull
+  step "private layer" "just private" "$ROOT_DIR/scripts/private-layer.sh" pull
 else
-  run_step "private layer status" "$ROOT_DIR/scripts/private-layer.sh" status
+  step "private layer status" "just private-status" "$ROOT_DIR/scripts/private-layer.sh" status
 fi
 
 # Secrets: move plaintext exports out of ~/.zshenv before the managed .zshenv replaces it,
 # then fill the rest from 1Password. Clusters receive the file from a laptop.
 if [[ "$LAPTOP" == "0" ]]; then
-  run_step "secrets status" "$ROOT_DIR/scripts/secrets.sh" status
+  step "secrets status" "just secrets-status" "$ROOT_DIR/scripts/secrets.sh" status
 elif [[ "$DRY_RUN" == "1" ]]; then
-  run_step "secrets preview" "$ROOT_DIR/scripts/secrets.sh" setup --dry-run
+  step "secrets preview" "just secrets-status" "$ROOT_DIR/scripts/secrets.sh" setup --dry-run
 else
-  run_step "secrets" "$ROOT_DIR/scripts/secrets.sh" setup
+  step "secrets" "just secrets-migrate, then just" "$ROOT_DIR/scripts/secrets.sh" setup
 fi
 
 if [[ "$LAPTOP" == "1" ]]; then
-  extra_step "Tailscale" "just tailscale" "$ROOT_DIR/scripts/tailscale.sh" up
+  step "Tailscale" "just tailscale" "$ROOT_DIR/scripts/tailscale.sh" up
   # Installed (and its captured settings seeded) before Orca's first start.
-  extra_step "Orca app" "just orca-install" "$ROOT_DIR/scripts/orca.sh" install
+  step "Orca app" "just orca-install" "$ROOT_DIR/scripts/orca.sh" install
 fi
 
 # `--upgrade` (`just update`) and every cluster run (clusters follow the repo) first
 # fast-forward coresearch and the private skill repos; a clean checkout only.
 if [[ "$UPGRADE" == "1" || "$HOSTCLASS" == "cluster" ]]; then
-  run_step "agent repos" "$ROOT_DIR/scripts/agent-layer.sh" --update --hostclass "$HOSTCLASS" --workspace "$WB_WORKSPACE_ROOT"
+  step "agent repos" "just update" "$ROOT_DIR/scripts/agent-layer.sh" --update --hostclass "$HOSTCLASS" --workspace "$WB_WORKSPACE_ROOT"
 fi
 
 # Dotfiles; chezmoi also runs the scripts in home/.chezmoiscripts (macOS preferences, agent
 # layer, LaunchAgent) when their inputs changed, so a new coresearch HEAD reinstalls it.
-run_step "chezmoi dotfiles" run_chezmoi
+# A failed secrets migration may leave exports in ~/.zshenv, which the managed one replaces.
+if step_failed "secrets"; then
+  skip_step "chezmoi dotfiles" "just secrets-migrate, then just" "the secrets step failed, and the managed ~/.zshenv would replace one that may still export keys"
+else
+  step "chezmoi dotfiles" "just" run_chezmoi
+fi
 
 if [[ "$LAPTOP" == "1" ]]; then
-  extra_step "Orca plugins and skills" "just orca" orca_plugins_when_running
+  step "Orca plugins and skills" "just orca" orca_plugins_when_running
 fi
-[[ "$HOSTCLASS" == "laptop-ubuntu" ]] && extra_step "login shell" "chsh -s \"\$(command -v zsh)\"" login_shell_zsh
+[[ "$HOSTCLASS" == "laptop-ubuntu" ]] && step "login shell" "chsh -s \"\$(command -v zsh)\"" login_shell_zsh
 
-run_step "doctor" "$ROOT_DIR/scripts/doctor.sh" "$HOSTCLASS"
+step "doctor" "just doctor" "$ROOT_DIR/scripts/doctor.sh" "$HOSTCLASS"
 [[ "$DRY_RUN" == "1" ]] || "$ROOT_DIR/scripts/next-steps.sh" "$HOSTCLASS"
-if [[ ${#FAILED_EXTRAS[@]} -gt 0 ]]; then
-  for f in "${FAILED_EXTRAS[@]}"; do error "not finished: $f"; done
-  die "bootstrap finished, except ${#FAILED_EXTRAS[@]} step(s) above"
+if [[ ${#UNFINISHED[@]} -gt 0 ]]; then
+  printf '\n'
+  if [[ "$DRY_RUN" == "1" ]]; then
+    error "${#UNFINISHED[@]} step(s) failed in this preview:"
+  else
+    error "${#UNFINISHED[@]} step(s) did not finish; the rest of the setup is in place:"
+  fi
+  for u in "${UNFINISHED[@]}"; do error "  ${u%%|*}: fix what its messages above say, then run: ${u#*|}"; done
+  error "rerunning 'just' (or the one-line command) is always safe: finished steps only check and move on"
+  exit 1
 fi
 success "bootstrap flow complete"

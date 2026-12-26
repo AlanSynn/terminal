@@ -15,9 +15,12 @@ removing an alias, function or setting as cleanup needs evidence that it is unus
 - `get.sh` clones `~/Workspace/terminal` and opens `install.sh`, which only chooses. `bootstrap.sh` owns the order of
   the setup steps for every host class; chezmoi scripts in `home/.chezmoiscripts` own the actions that follow a
   change in their inputs. chezmoi deploys only from `home/` (`.chezmoiroot`); repo tooling never becomes a dotfile.
+- A failed step does not stop the run, so a step checks what it needs itself, retries what is transient, and exits
+  non-zero exactly when its job is not done: the closing summary is built from those exit statuses.
 - `packages/versions.json` pins what the repo downloads itself: release binaries and apps with the digest their
   project publishes (fetched only through `scripts/versions.py`, which verifies it), tmux and Vim plugins by commit,
-  agent CLIs by version. oh-my-zsh updates itself. `just bump` moves the pins.
+  agent CLIs by version. oh-my-zsh updates itself. `just bump` moves the pins. Intel Macs get no Homebrew bottles,
+  so every Brewfile formula also needs a pin for them; `just verify` fails until it has one.
 - The macOS path runs on the stock `/bin/bash` 3.2 with `set -u`: no `mapfile` or associative arrays, guard
   expansions of arrays that can be empty, and do not rely on `USER`. Python on clusters may be 3.6, standard library
   only.

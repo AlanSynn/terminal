@@ -44,9 +44,22 @@ orca_data_root() {
   if is_macos; then printf '%s\n' "$HOME/Library/Application Support/orca"; else printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/orca"; fi
 }
 
+# On a Mac the app puts `orca` on PATH only from a button in its settings.
+link_command() {
+  local app
+  is_macos && [[ ! -e /usr/local/bin/orca ]] || return 0
+  for app in /Applications/Orca.app "$HOME/Applications/Orca.app"; do
+    [[ -x "$app/Contents/Resources/bin/orca" ]] || continue
+    run_or_echo mkdir -p "$HOME/.local/bin"
+    run_or_echo ln -sfn "$app/Contents/Resources/bin/orca" "$HOME/.local/bin/orca"
+    return 0
+  done
+}
+
 cmd_install() {
   if orca_bin >/dev/null; then
     success "Orca present: $(orca_bin)"
+    link_command
     seed_settings
     return 0
   fi
@@ -71,6 +84,7 @@ cmd_install() {
     [[ -w "$dest" ]] || { dest="$HOME/Applications"; mkdir -p "$dest"; }
     rm -rf "$dest/Orca.app"
     mv "$tmp/app/Orca.app" "$dest/Orca.app"
+    link_command
     success "Orca $version installed in $dest (it updates itself from here on)"
   else
     python3 "$ROOT_DIR/scripts/versions.py" fetch apps.orca "$platform" "$tmp/orca.deb"

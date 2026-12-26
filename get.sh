@@ -32,8 +32,18 @@ if [[ "$(uname -s)" == "Darwin" ]] && ! xcode-select -p >/dev/null 2>&1 \
   for _ in $(seq 1 360); do xcode-select -p >/dev/null 2>&1 && break; sleep 5; done
   xcode-select -p >/dev/null 2>&1 || die "Command Line Tools not installed yet; rerun this command when they are"
 fi
-command -v git >/dev/null 2>&1 || die "git is required (Ubuntu: sudo apt-get install -y git curl python3), then rerun"
-command -v python3 >/dev/null 2>&1 || die "python3 is required (Ubuntu: sudo apt-get install -y python3), then rerun"
+# Ubuntu: install what the setup itself runs on (needs sudo; a cluster account must already have them).
+missing=()
+for tool in git python3; do command -v "$tool" >/dev/null 2>&1 || missing+=("$tool"); done
+if [[ ${#missing[@]} -gt 0 ]] && command -v apt-get >/dev/null 2>&1; then
+  sudo=(); [[ "$(id -u)" -eq 0 ]] || sudo=(sudo)
+  say "installing ${missing[*]} with apt (sudo)"
+  "${sudo[@]}" apt-get -o DPkg::Lock::Timeout=600 update -qq \
+    && "${sudo[@]}" env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y -qq "${missing[@]}" \
+    || die "could not install ${missing[*]}; install them (sudo apt-get install -y ${missing[*]}), then rerun"
+fi
+command -v git >/dev/null 2>&1 || die "git is required; install it, then rerun"
+command -v python3 >/dev/null 2>&1 || die "python3 is required; install it, then rerun"
 
 if [[ -d "$DIR/.git" ]]; then
   # Rerunning the one-liner updates a clean checkout; local edits are never touched.
@@ -48,7 +58,12 @@ elif [[ -e "$DIR" ]]; then
 else
   say "cloning $REPO_URL ($REF) into $DIR"
   mkdir -p "$(dirname "$DIR")"
-  git clone --quiet --branch "$REF" "$REPO_URL" "$DIR"
+  for attempt in 1 2 3; do
+    git clone --quiet --branch "$REF" "$REPO_URL" "$DIR" && break
+    [[ "$attempt" == 3 ]] && die "could not clone $REPO_URL; check the network, then rerun"
+    say "clone failed; retrying in $((attempt * 5))s"
+    sleep $((attempt * 5))
+  done
 fi
 say "running $(git -C "$DIR" rev-parse --short HEAD) of $REPO_URL"
 

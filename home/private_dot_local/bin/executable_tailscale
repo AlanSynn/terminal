@@ -1,0 +1,5 @@
+#!/bin/sh
+# Tailscale's Mac app is also its command. Its installer adds one only where /usr/local/bin
+# exists (not on a new Mac), and without the variable a call that has no terminal opens the
+# app instead and never returns.
+TAILSCALE_BE_CLI=1 exec /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"

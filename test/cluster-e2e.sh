@@ -40,7 +40,8 @@ check "first one-line run exits 0 (rc=$rc1)" '[[ $rc1 == 0 ]]'
 check "second one-line run exits 0 (rc=$rc2)" '[[ $rc2 == 0 ]]'
 check "detected and used host class cluster" 'grep -q "hostclass=cluster" /tmp/run1.log'
 check "no sudo was attempted" '! grep -qi "sudo" /tmp/run1.log'
-for b in chezmoi starship uv uvx micromamba mamba gh just fzf rg; do check "~/.local/bin/$b installed" "[[ -x ~/.local/bin/$b ]]"; done
+for b in chezmoi starship uv uvx micromamba mamba gh just fzf rg node npm agy pi; do check "~/.local/bin/$b installed" "[[ -x ~/.local/bin/$b ]]"; done
+check "agy runs (pinned $(python3 /src/scripts/versions.py get agents.agy.version))" '[[ "$(~/.local/bin/agy --version 2>&1)" == "$(python3 /src/scripts/versions.py get agents.agy.version)" ]]'
 check "checkout and repos live under ~/Workspace" '[[ -d ~/Workspace/terminal/.git ]]'
 check "micromamba runs" '~/.local/bin/micromamba --version >/dev/null'
 check "no Tailscale or Orca step on a cluster" '! grep -qE "step [0-9]+ start: (Tailscale|Orca)" /tmp/run1.log'
@@ -54,22 +55,31 @@ check "login shell prints nothing" '[[ -z "$(bash -lc true 2>&1)" ]]'
 check "starship on the login PATH" 'bash -lc "command -v starship" >/dev/null'
 check "pushed private trust text used" 'grep -q "pushed cluster text" ~/.claude/settings.json'
 check "Claude auto-update off on the cluster" 'grep -q DISABLE_AUTOUPDATER ~/.claude/settings.json'
+check "agy auto-update off on the cluster" '[[ "$(bash -lc "echo \$AGY_CLI_DISABLE_AUTO_UPDATE")" == true ]]'
+check "agy trusts the workspace" 'grep -q "\"$HOME/Workspace\"" ~/.gemini/antigravity-cli/settings.json'
 check "coresearch cloned and host install ran" '[[ -d ~/Workspace/coresearch/.git && -e ~/.claude/CLAUDE.md ]]'
 check "coresearch host check clean" 'grep -q "All managed files match this checkout" /tmp/run1.log'
-check "coresearch instructions for every agent" '[[ -s ~/.codex/AGENTS.md && -s ~/.pi/agent/AGENTS.md && -s ~/.config/opencode/AGENTS.md ]]'
-for d in .claude/skills .codex/skills .pi/agent/skills; do
-  check "coresearch skills linked in ~/$d" "[[ \"\$(readlink ~/$d/coresearch)\" == \"\$HOME/Workspace/coresearch/skills/coresearch\" ]]"
+check "coresearch instructions for every agent" '[[ -s ~/.codex/AGENTS.md && -s ~/.pi/agent/AGENTS.md && -s ~/.config/opencode/AGENTS.md && -s ~/.gemini/GEMINI.md ]]'
+linked() { local s; for s in ~/Workspace/coresearch/skills/*/; do [[ "$(readlink "$1/$(basename "$s")")" == "${s%/}" ]] || return 1; done; }
+for d in .claude/skills .codex/skills .pi/agent/skills .gemini/config/skills; do
+  check "every coresearch skill linked in ~/$d" "linked ~/$d"
 done
 check "second run checks coresearch for updates" 'grep -q "coresearch up to date" /tmp/run2.log'
 check "tmux loads catppuccin latte" '[[ "$(tmux -L e2e -f ~/.tmux.conf new-session -d -s t "sleep 2" \; show-options -gv @catppuccin_flavor 2>&1)" == *latte* ]]'
 check "vim colorscheme catppuccin_latte" '[[ "$(TERM=xterm-256color vim -Nu ~/.vimrc -es -c "redir! > /dev/stdout | echo get(g:, \"colors_name\", \"none\") | redir END" -c "qa!" </dev/null 2>&1)" == *catppuccin_latte* ]]'
-for c in claude codex opencode; do check "$c on the login PATH" "bash -lc 'command -v $c' >/dev/null"; done
+for c in claude codex opencode pi agy; do check "$c runs from the login PATH" "bash -lc '$c --version' >/dev/null 2>&1"; done
 export PATH="$HOME/.local/bin:$PATH"   # the test shell is not a login shell
 chezmoi status --exclude scripts,externals > /tmp/status.txt 2>&1
 check "after two runs chezmoi has nothing left to change" '[[ ! -s /tmp/status.txt ]]'
 [[ -s /tmp/status.txt ]] && { echo "---- chezmoi status"; cat /tmp/status.txt; chezmoi diff --exclude scripts,externals 2>&1 | head -60; }
 check "setup summary printed" 'grep -q "Left for you" /tmp/run1.log'
-if [[ $fail != 0 ]]; then echo "---- run1 tail"; tail -40 /tmp/run1.log; echo "---- run2 tail"; tail -15 /tmp/run2.log; fi
+if [[ $fail != 0 ]]; then
+  for r in 1 2; do
+    echo "---- run$r: output of each failed step, then the tail"
+    awk '/step [0-9]+ start:/ {out=""} {out = out $0 ORS} /step [0-9]+ failed:/ {printf "%s", out}' /tmp/run$r.log
+    tail -25 /tmp/run$r.log
+  done
+fi
 exit $fail
 INSIDE
 

@@ -27,7 +27,7 @@ doctor:
 apps:
     scripts/install-packages.sh --apps
 
-# Install missing agent CLIs (claude, codex, opencode, pi)
+# Install missing agent CLIs (claude, codex, opencode, pi, agy)
 [group('setup')]
 agent-clis:
     scripts/install-agent-clis.sh

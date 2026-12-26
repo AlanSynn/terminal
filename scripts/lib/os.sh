@@ -67,6 +67,21 @@ load_homebrew_env() {
   return 1
 }
 
+# The hardware, not the current process: a Rosetta shell on Apple silicon still reports arm64.
+is_intel_mac() {
+  is_macos && [[ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" != "1" ]]
+}
+
+# The formulae of a Brewfile that `brew bundle` skips on this Mac (its HOMEBREW_BUNDLE_BREW_SKIP):
+# none on Apple silicon, all on an Intel Mac. Homebrew has built no Intel bottles since September
+# 2026 (support tier 3), so every formula would compile from source, tmux alone for longer than
+# 20 minutes. There the pinned releases (packages/versions.json) replace them, and git comes
+# from the Command Line Tools.
+brew_formulae_to_skip() {  # brewfile
+  is_intel_mac || return 0
+  sed -nE 's/^[[:space:]]*brew[[:space:]]+"([^"]+)".*/\1/p' "$1" | tr '\n' ' ' | sed 's/ $//'
+}
+
 # Host class (mirrors .chezmoitemplates/hostclass): laptop-mac | laptop-ubuntu | cluster.
 detect_hostclass() {
   if is_macos; then

@@ -21,6 +21,7 @@ key/
 Library
 Library/**
 .local/bin/screens
+.local/bin/tailscale
 {{- end }}
 
 {{- $hc := includeTemplate "hostclass" . | trim }}
@@ -58,7 +59,7 @@ Library/**
 # manages anything below it, which on quota-limited cluster homes (PACE links ~/.local,
 # ~/.vim, ~/.pi, ~/.cache to project or scratch storage) would cut the link. Any of these
 # top-level directories that is a symlink on this machine is left entirely alone.
-{{- range $d := list ".local" ".pi" ".vim" ".cache" ".claude" ".codex" ".config" ".tmux" ".ssh" ".gnupg" ".oh-my-zsh" ".bun" ".cargo" }}
+{{- range $d := list ".local" ".pi" ".vim" ".cache" ".claude" ".codex" ".gemini" ".config" ".tmux" ".ssh" ".gnupg" ".oh-my-zsh" ".bun" ".cargo" }}
 {{-   $st := lstat (joinPath $.chezmoi.destDir $d) }}
 {{-   if and $st (eq $st.type "symlink") }}
 {{ $d }}

@@ -3,45 +3,55 @@
   "binaries": {
     "chezmoi": {
       "repo": "twpayne/chezmoi",
-      "tag": "v2.74.2",
-      "version": "2.74.2",
+      "tag": "v2.75.0",
+      "version": "2.75.0",
       "assets": {
-        "x86_64": "chezmoi_{version}_linux_amd64.tar.gz",
-        "aarch64": "chezmoi_{version}_linux_arm64.tar.gz"
+        "linux-x86_64": "chezmoi_{version}_linux_amd64.tar.gz",
+        "linux-aarch64": "chezmoi_{version}_linux_arm64.tar.gz",
+        "darwin-x86_64": "chezmoi_{version}_darwin_amd64.tar.gz",
+        "darwin-arm64": "chezmoi_{version}_darwin_arm64.tar.gz"
       },
       "checksums": "chezmoi_{version}_checksums.txt",
       "bins": [
         "chezmoi"
       ],
       "digests": {
-        "x86_64": "sha256:5f2024119a1860f18f2243b892dd43a79f0fefe2ebef9786ee143f4d5fd69ccb",
-        "aarch64": "sha256:bb1521dd02aff3967d61937213110e79ddd6e181e0856cf51e80dba01fda245f"
+        "linux-x86_64": "sha256:b98d9f3b398399417924a8f999b36a3bad6f970d0758897f7299abf437e18f84",
+        "linux-aarch64": "sha256:e591b245c90a553ca7c5cdf124db4f91fecce93a7e1d8ebdb7bc9cca07143133",
+        "darwin-x86_64": "sha256:a18794438c8ab013783aeaab29fe88469829afbb87ac8ce83afd4bd53cfa37f1",
+        "darwin-arm64": "sha256:685845cb4018e9c99c6ab3aa8d14bef095f2d3eef74daf18bf88001bd69de013"
       }
     },
     "starship": {
       "repo": "starship/starship",
-      "tag": "v1.27.0",
-      "version": "1.27.0",
+      "tag": "v1.28.1",
+      "version": "1.28.1",
       "assets": {
-        "x86_64": "starship-x86_64-unknown-linux-musl.tar.gz",
-        "aarch64": "starship-aarch64-unknown-linux-musl.tar.gz"
+        "linux-x86_64": "starship-x86_64-unknown-linux-musl.tar.gz",
+        "linux-aarch64": "starship-aarch64-unknown-linux-musl.tar.gz",
+        "darwin-x86_64": "starship-x86_64-apple-darwin.tar.gz",
+        "darwin-arm64": "starship-aarch64-apple-darwin.tar.gz"
       },
       "checksums": "{asset}.sha256",
       "bins": [
         "starship"
       ],
       "digests": {
-        "x86_64": "sha256:10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89",
-        "aarch64": "sha256:341f5cbf24699fa0b27ec88965ad25f862ea09e15d35a543fd6ffdff1d2aa00d"
+        "linux-x86_64": "sha256:e37c84a07c3ed34da273934c2474380ddac1f1c67a6593051e8a938b04e3e168",
+        "linux-aarch64": "sha256:d75976c3c9dc52da148657e7615ac04f7aa93ae0c87e5c67cd938e252812bdb4",
+        "darwin-x86_64": "sha256:d889ede64e6adfc030c3c096ba876f36ac2f9ccbf65e77a97541720ebb300f7e",
+        "darwin-arm64": "sha256:96fa6d873e164a4a426bdf4189858c6b8ccf7d29375ca2f5b2e6f8082509c8e5"
       }
     },
     "uv": {
       "repo": "astral-sh/uv",
-      "tag": "0.13.10",
-      "version": "0.13.10",
+      "tag": "0.14.0",
+      "version": "0.14.0",
       "assets": {
-        "x86_64": "uv-x86_64-unknown-linux-musl.tar.gz",
-        "aarch64": "uv-aarch64-unknown-linux-musl.tar.gz"
+        "linux-x86_64": "uv-x86_64-unknown-linux-musl.tar.gz",
+        "linux-aarch64": "uv-aarch64-unknown-linux-musl.tar.gz",
+        "darwin-x86_64": "uv-x86_64-apple-darwin.tar.gz",
+        "darwin-arm64": "uv-aarch64-apple-darwin.tar.gz"
       },
       "checksums": "{asset}.sha256",
       "bins": [
@@ -49,17 +59,21 @@
         "uvx"
       ],
       "digests": {
-        "x86_64": "sha256:5597970380083a340b7983af05a84824b4db1c62b7059c796935b7fd6dc95fd2",
-        "aarch64": "sha256:68174084fe40b6300361c5b2038066120dc62c92920c22a0f31f6fc74b066b57"
+        "linux-x86_64": "sha256:faea6f7a44be208b108a0356a889cad02491e558920276c8622cf8c9d2caca08",
+        "linux-aarch64": "sha256:b2e6fd5c9810c7a510850c23d53b673c46c38cbdf88c20c20a4e2f2fcc6c699c",
+        "darwin-x86_64": "sha256:07fdb9ee2c47f75a690aa112499a47795d16f4d4c6003e1fb039d129a7f75f45",
+        "darwin-arm64": "sha256:9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1"
       }
     },
     "micromamba": {
       "repo": "mamba-org/micromamba-releases",
-      "tag": "2.10.0-0",
-      "version": "2.10.0-0",
+      "tag": "2.10.0-1",
+      "version": "2.10.0-1",
       "assets": {
-        "x86_64": "micromamba-linux-64",
-        "aarch64": "micromamba-linux-aarch64"
+        "linux-x86_64": "micromamba-linux-64",
+        "linux-aarch64": "micromamba-linux-aarch64",
+        "darwin-x86_64": "micromamba-osx-64",
+        "darwin-arm64": "micromamba-osx-arm64"
       },
       "checksums": "{asset}.sha256",
       "bins": [
@@ -69,59 +83,73 @@
         "mamba": "micromamba"
       },
       "digests": {
-        "x86_64": "sha256:701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd",
-        "aarch64": "sha256:3bb56786e21b9b24024f599fe9185b4a59dc3f9f59937a42311ee583adbbb23c"
+        "linux-x86_64": "sha256:73ffc9f5294c552c6abf3c647a014e3076a19e6dccd01286302e923a1cba9d1d",
+        "linux-aarch64": "sha256:5f052d6b83c48b49cadd4a1819600835e8d9d33052879a9b68c9880de90e4b07",
+        "darwin-x86_64": "sha256:0d6a447ffb45a422089b10da0ee284a975e3c511e8445d561ce527626c542324",
+        "darwin-arm64": "sha256:488515013ecdeb3756bb81439a58d612866abecd0b3f3bbbc69de5e31a04efff"
       }
     },
     "gh": {
       "repo": "cli/cli",
-      "tag": "v2.106.0",
-      "version": "2.106.0",
+      "tag": "v2.108.0",
+      "version": "2.108.0",
       "assets": {
-        "x86_64": "gh_{version}_linux_amd64.tar.gz",
-        "aarch64": "gh_{version}_linux_arm64.tar.gz"
+        "linux-x86_64": "gh_{version}_linux_amd64.tar.gz",
+        "linux-aarch64": "gh_{version}_linux_arm64.tar.gz",
+        "darwin-x86_64": "gh_{version}_macOS_amd64.zip",
+        "darwin-arm64": "gh_{version}_macOS_arm64.zip"
       },
       "checksums": "gh_{version}_checksums.txt",
       "bins": [
         "gh"
       ],
       "digests": {
-        "x86_64": "sha256:a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033",
-        "aarch64": "sha256:5e8a0c51e1a8345f36bd0b8bb88604b6a5388df16f3ab3e3b9b6d794fa223a67"
+        "linux-x86_64": "sha256:09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e",
+        "linux-aarch64": "sha256:46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02",
+        "darwin-x86_64": "sha256:6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4",
+        "darwin-arm64": "sha256:1d64e18a3b08c9c22109179b4c7e71efee59851afdcf36a67f0dbedbb77dc509"
       }
     },
     "just": {
       "repo": "casey/just",
-      "tag": "1.59.0",
-      "version": "1.59.0",
+      "tag": "1.60.0",
+      "version": "1.60.0",
       "assets": {
-        "x86_64": "just-{version}-x86_64-unknown-linux-musl.tar.gz",
-        "aarch64": "just-{version}-aarch64-unknown-linux-musl.tar.gz"
+        "linux-x86_64": "just-{version}-x86_64-unknown-linux-musl.tar.gz",
+        "linux-aarch64": "just-{version}-aarch64-unknown-linux-musl.tar.gz",
+        "darwin-x86_64": "just-{version}-x86_64-apple-darwin.tar.gz",
+        "darwin-arm64": "just-{version}-aarch64-apple-darwin.tar.gz"
       },
       "checksums": "SHA256SUMS",
       "bins": [
         "just"
       ],
       "digests": {
-        "x86_64": "sha256:409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e",
-        "aarch64": "sha256:23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d"
+        "linux-x86_64": "sha256:c8f0c3c43a4ad4061857a491dce23427f2828f24cff2ebb6dd8d8024ba79a131",
+        "linux-aarch64": "sha256:0f87f3faa0b6de4316e75e599543d9011476299702015191ad085870466125ca",
+        "darwin-x86_64": "sha256:b6eb1eac785f2cde6257b5414848e45402151b491ca1fa18db622c7c8554eb77",
+        "darwin-arm64": "sha256:e106705404a9d8a6309378437503bc32d5e81c60afb194996ea8079f0936debd"
       }
     },
     "fzf": {
       "repo": "junegunn/fzf",
-      "tag": "v0.75.0",
-      "version": "0.75.0",
+      "tag": "v0.76.0",
+      "version": "0.76.0",
       "assets": {
-        "x86_64": "fzf-{version}-linux_amd64.tar.gz",
-        "aarch64": "fzf-{version}-linux_arm64.tar.gz"
+        "linux-x86_64": "fzf-{version}-linux_amd64.tar.gz",
+        "linux-aarch64": "fzf-{version}-linux_arm64.tar.gz",
+        "darwin-x86_64": "fzf-{version}-darwin_amd64.tar.gz",
+        "darwin-arm64": "fzf-{version}-darwin_arm64.tar.gz"
       },
       "checksums": "fzf_{version}_checksums.txt",
       "bins": [
         "fzf"
       ],
       "digests": {
-        "x86_64": "sha256:0d6640f83582d991cf429754baad64b07e3a4e439a6019670f4b91da1314141c",
-        "aarch64": "sha256:bd0717badb6a5620387e014bb94209aac4d9eab6ab77b5348eabb0833aeb4d59"
+        "linux-x86_64": "sha256:7eb7b8db41cd3d996979cc816e79221613aa841ab895943b4156fca44177d4a5",
+        "linux-aarch64": "sha256:1c392676742a34bbadbfd8d8b5223836016a6da9afdc35e6785e32d57d5e85b4",
+        "darwin-x86_64": "sha256:bd9bda839b8c317845f3e1175cf061ec5c2ddf20a29211b3785a866538814bba",
+        "darwin-arm64": "sha256:f081dc20c9f255b9ad1d4258f4b0cbb62a394783047202c0782f9c1497de1b0a"
       }
     },
     "ripgrep": {
@@ -129,24 +157,147 @@
       "tag": "16.0.0",
       "version": "16.0.0",
       "assets": {
-        "x86_64": "ripgrep-{version}-x86_64-unknown-linux-musl.tar.gz",
-        "aarch64": "ripgrep-{version}-aarch64-unknown-linux-gnu.tar.gz"
+        "linux-x86_64": "ripgrep-{version}-x86_64-unknown-linux-musl.tar.gz",
+        "linux-aarch64": "ripgrep-{version}-aarch64-unknown-linux-gnu.tar.gz",
+        "darwin-x86_64": "ripgrep-{version}-x86_64-apple-darwin.tar.gz",
+        "darwin-arm64": "ripgrep-{version}-aarch64-apple-darwin.tar.gz"
       },
       "checksums": "{asset}.sha256",
       "bins": [
         "rg"
       ],
       "digests": {
-        "x86_64": "sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
-        "aarch64": "sha256:0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740"
+        "linux-x86_64": "sha256:54268ab4643c00a290a29b0086066d64b3f56236dd805ec64629a86f9bd29fd0",
+        "linux-aarch64": "sha256:0b0bddcfaf42be1f3c56bf929d70defd1a2d96f2577aecbd7029a3734ddb4740",
+        "darwin-x86_64": "sha256:aa9183b0e0bfac03c5818895ad18b75001c402d230063898abfe5a58cd413caa",
+        "darwin-arm64": "sha256:5a145656d5067144001bfce6648767fd3254599aa736f1ffdb7fb907760b8ca1"
+      }
+    },
+    "jq": {
+      "repo": "jqlang/jq",
+      "tag": "jq-1.8.2",
+      "version": "jq-1.8.2",
+      "assets": {
+        "linux-x86_64": "jq-linux-amd64",
+        "linux-aarch64": "jq-linux-arm64",
+        "darwin-x86_64": "jq-macos-amd64",
+        "darwin-arm64": "jq-macos-arm64"
+      },
+      "checksums": "sha256sum.txt",
+      "bins": [
+        "jq"
+      ],
+      "digests": {
+        "linux-x86_64": "sha256:b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f",
+        "linux-aarch64": "sha256:8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309",
+        "darwin-x86_64": "sha256:e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0",
+        "darwin-arm64": "sha256:2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e"
+      }
+    },
+    "git-lfs": {
+      "repo": "git-lfs/git-lfs",
+      "tag": "v3.8.1",
+      "version": "3.8.1",
+      "assets": {
+        "linux-x86_64": "git-lfs-linux-amd64-v{version}.tar.gz",
+        "linux-aarch64": "git-lfs-linux-arm64-v{version}.tar.gz",
+        "darwin-x86_64": "git-lfs-darwin-amd64-v{version}.zip",
+        "darwin-arm64": "git-lfs-darwin-arm64-v{version}.zip"
+      },
+      "checksums": "sha256sums.asc",
+      "bins": [
+        "git-lfs"
+      ],
+      "digests": {
+        "linux-x86_64": "sha256:e72cf723a4a660438862282e8aecf3885fc8123e88bfcad534cf6b941a354b75",
+        "linux-aarch64": "sha256:67895dd77b63329796bc5efdd47b57f218e1f7b98717ebaf936a8238dbcaec0f",
+        "darwin-x86_64": "sha256:4292b3518e717e53c20a6c2c0696e2069a21e97500ad14b80b06bd52de8f3b72",
+        "darwin-arm64": "sha256:0ba10e897e0496412cd86eacaed4ed554c97ddc29bc5c709d28faa5eaaa2222c"
+      }
+    },
+    "node": {
+      "base": "https://nodejs.org/dist/{tag}",
+      "index": "https://nodejs.org/dist/index.json",
+      "tag": "v26.15.1",
+      "version": "26.15.1",
+      "assets": {
+        "linux-x86_64": "node-{tag}-linux-x64.tar.gz",
+        "linux-aarch64": "node-{tag}-linux-arm64.tar.gz",
+        "darwin-x86_64": "node-{tag}-darwin-x64.tar.gz",
+        "darwin-arm64": "node-{tag}-darwin-arm64.tar.gz"
+      },
+      "checksums": "SHASUMS256.txt",
+      "tree": true,
+      "bins": [
+        "node",
+        "npm",
+        "npx"
+      ],
+      "digests": {
+        "linux-x86_64": "sha256:1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd",
+        "linux-aarch64": "sha256:445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5",
+        "darwin-x86_64": "sha256:e03baed9ebdf74d98987bff133984d3546458ace517fe6669c6e995ff0c61a32",
+        "darwin-arm64": "sha256:61736b6519adcc3142aba5a7cffe0763cd750f96b58a27ea4c95f109d9fe6515"
+      }
+    },
+    "tmux": {
+      "repo": "tmux/tmux-builds",
+      "tag": "v3.8a",
+      "version": "3.8a",
+      "assets": {
+        "darwin-x86_64": "tmux-{version}-macos-x86_64.tar.gz",
+        "darwin-arm64": "tmux-{version}-macos-arm64.tar.gz"
+      },
+      "checksums": "github",
+      "bins": [
+        "tmux"
+      ],
+      "digests": {
+        "darwin-x86_64": "sha256:d672f75b75151c27554ba0bd2ed18077db3d4117546381ec38ae5e669b2a2aba",
+        "darwin-arm64": "sha256:548ea629c0439c44d8fdae413af509aa26e1ede9fc579fd9bdd731ef7d918aa9"
+      }
+    },
+    "neovim": {
+      "repo": "neovim/neovim",
+      "tag": "v0.13.0",
+      "version": "0.13.0",
+      "assets": {
+        "darwin-x86_64": "nvim-macos-x86_64.tar.gz",
+        "darwin-arm64": "nvim-macos-arm64.tar.gz"
+      },
+      "checksums": "github",
+      "tree": true,
+      "bins": [
+        "nvim"
+      ],
+      "digests": {
+        "darwin-x86_64": "sha256:3762e9267659514fd361f3bed754be47ac28b416c4fa83098c88ff2a286eee79",
+        "darwin-arm64": "sha256:e7370c530d093f0e3091fb49a0251f541bfa2dcadc09f39acc78521e0f011c47"
+      }
+    },
+    "fd": {
+      "repo": "sharkdp/fd",
+      "tag": "v10.5.2",
+      "version": "10.5.2",
+      "assets": {
+        "darwin-x86_64": "fd-v{version}-x86_64-apple-darwin.tar.gz",
+        "darwin-arm64": "fd-v{version}-aarch64-apple-darwin.tar.gz"
+      },
+      "checksums": "github",
+      "bins": [
+        "fd"
+      ],
+      "digests": {
+        "darwin-x86_64": "sha256:0f02e6000a8c896cd254cf4dccc7da1e604e77a32c6783609eed5e4cb07785e3",
+        "darwin-arm64": "sha256:81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162"
       }
     }
   },
   "apps": {
     "orca": {
       "repo": "stablyai/orca",
-      "tag": "v1.4.281",
-      "version": "1.4.281",
+      "tag": "v1.4.323",
+      "version": "1.4.323",
       "assets": {
         "darwin-arm64": "Orca-{version}-arm64-mac.zip",
         "darwin-x86_64": "Orca-{version}-mac.zip",
@@ -160,24 +311,24 @@
         "linux-aarch64": "latest-linux-arm64.yml"
       },
       "digests": {
-        "darwin-arm64": "sha512:ac09d21fa40d0e87b41925cfc0a66d338d06bd705ae99375a77575f91d81cd584d5d7d9fd9284925926b62a9727dff1fa0ab31a743c1be7175ebb381742fcce0",
-        "darwin-x86_64": "sha512:b5d18863cb13cd35ef069be06f273a2e8b416554c6409d7f23c38ad5d62baae859e41fab88b6a8ba596d091ec3ca5c49fcb188d8cda6dc8f8a4a61d52be8f262",
-        "linux-x86_64": "sha512:a3f87218f83de82de9511b146d86def1bc0ae3985d08b865175ee21794a72e92d19a1309db7a1dc28b245aef32461c17796083e9aa6eb1ce7caa4b7ab05a526a",
-        "linux-aarch64": "sha512:b8427ae30c415842236cbc42c71a55869f8e46a982522df31193abe0bbf0ed1793e3e5123c5e68be5a74b51402dd1f9ec98eb8891f8587cc3114bd80877f2272"
+        "darwin-arm64": "sha512:ae56c0b23ff30dfdc76164e60c2a54b7ab78b8f87be3dbc2c9fe2e054922550196f56a066ebfa371356d23ebacec80491ec8961e7e7a58417f1fa6ca6ebc32cf",
+        "darwin-x86_64": "sha512:70000d55e84a07d41a5e6e26482227107a56c57dcddd9ba766c5afe40c36fefcb11d0cd0843eb0475af91565bfc5000219939347caae3201c10cc9b5a7f4dbbd",
+        "linux-x86_64": "sha512:866ad9188dc784f34540fa9aefb4fed776d0b2e1396bf97490e99bb6c0bce029f3a879eb9fee0b3f1d6c7ecff8fe5b1743e6a467cc4d4e47bbbbe9efd9b6b05d",
+        "linux-aarch64": "sha512:e48cd943764004017339888ce9d2db72f0f0564a052c34790b4978e92039d1054067fbe6646210e2ff415d8695cacda3f696d98b01766595d1d0d295d554abaa"
       }
     },
     "orca-server": {
       "repo": "stablyai/orca",
-      "tag": "v1.4.281",
-      "version": "1.4.281",
+      "tag": "v1.4.323",
+      "version": "1.4.323",
       "assets": {
         "linux-x86_64": "orca-server-linux-x64.tar.gz",
         "linux-aarch64": "orca-server-linux-arm64.tar.gz"
       },
       "checksums": "orca-server-sha256sums.txt",
       "digests": {
-        "linux-x86_64": "sha256:5076e46d55d4221e55d2b3eec307be37c1f55a645b6535bb4b2fef378a759620",
-        "linux-aarch64": "sha256:adee5c82e98c3c42b72378ae8cb3acc55a076c3982212f7cd31c9aaaea103d4a"
+        "linux-x86_64": "sha256:ad32d7b57e9004c9cf1b7be5bdee18b1103ca2bc397a367e4735786ea8a17e9f",
+        "linux-aarch64": "sha256:4e90f1dcd88d111bd200f5fd83cd7dc5e239eb976b67750ef604988c0d647e71"
       }
     }
   },
@@ -186,7 +337,7 @@
       "command": "claude",
       "installer": "https://claude.ai/install.sh",
       "style": "arg",
-      "version": "2.1.332",
+      "version": "2.1.358",
       "latest": {
         "url": "https://downloads.claude.ai/claude-code-releases/latest"
       }
@@ -195,7 +346,7 @@
       "command": "codex",
       "installer": "https://chatgpt.com/codex/install.sh",
       "style": "env:CODEX_RELEASE",
-      "version": "0.172.0",
+      "version": "0.180.0",
       "latest": {
         "url": "https://registry.npmjs.org/@openai/codex/latest",
         "field": "version"
@@ -205,7 +356,7 @@
       "command": "opencode",
       "installer": "https://opencode.ai/v2/install",
       "style": "flag:--version",
-      "version": "2.4.2",
+      "version": "2.6.7",
       "latest": {
         "url": "https://opencode.ai/update/api/latest/cli/npm",
         "field": "version"
@@ -215,6 +366,33 @@
       "command": "pi",
       "installer": "https://pi.dev/install.sh",
       "style": "none"
+    },
+    "agy": {
+      "command": "agy",
+      "bin": "antigravity",
+      "style": "binary",
+      "version": "1.6.4",
+      "assets": {
+        "darwin-arm64": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/darwin-arm/cli_mac_arm64.tar.gz",
+        "darwin-x86_64": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/darwin-x64/cli_mac_x64.tar.gz",
+        "linux-aarch64": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-arm/cli_linux_arm64.tar.gz",
+        "linux-x86_64": "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/linux-x64/cli_linux_x64.tar.gz"
+      },
+      "digests": {
+        "darwin-arm64": "sha512:e250fdfbb7203499e66f1516668378a42695ce4500808cfc2bed571579c0f567d66fd7918c60782021685642cf4ac1ccb371f8785e5b3c69b6ea97b6b43c31e9",
+        "darwin-x86_64": "sha512:722eef2cb110c311eda0ea161cc87234d87591f52c3af3c87f4f1c64071fd4cbcf273ac4f4670f06d2f17dfc2dfaa493c0eccf3b672d58e97453da4eddc68d3e",
+        "linux-aarch64": "sha512:4ccca64dd7eb8aafcc0513350f4d7f3b46c71c2a71751eca329a0c492b4c59fe627d9e741786dcba0fb02c70143747392eb1380573ce0629690868afee409265",
+        "linux-x86_64": "sha512:ec5844c3130cd78b9ccdb10ec9bf6f6ec960933b4cc3efe7c23c6a80b4635591d2a4b3cc9d8e25c5afe0b60adddca3452cbea67112bade42f09240ad5e1d3272"
+      },
+      "latest": {
+        "manifest": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/{platform}.json",
+        "platforms": {
+          "darwin-arm64": "darwin_arm64",
+          "darwin-x86_64": "darwin_amd64",
+          "linux-x86_64": "linux_amd64",
+          "linux-aarch64": "linux_arm64"
+        }
+      }
     }
   },
   "git": {

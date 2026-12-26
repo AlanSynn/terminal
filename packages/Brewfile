@@ -1,6 +1,7 @@
 # macOS essentials (laptop-mac). Installed by every setup run; kept short on purpose.
 # Everything else this Mac has lives in Brewfile.apps (`just apps`, refreshed by `just capture`).
-# Homebrew installs the current release of each; `just update` upgrades them.
+# Homebrew installs the current release of each; `just update` upgrades them. Intel Macs get no
+# Homebrew bottles, so there the pinned releases of versions.json replace the formulae.
 
 # Setup and dotfile tooling
 brew "git"

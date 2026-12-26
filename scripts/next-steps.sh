@@ -27,8 +27,10 @@ if [[ -s "$HOME/.config/secrets/env" ]]; then
 elif [[ "$HOSTCLASS" != "cluster" ]]; then
   todo+=("secrets: just secrets-pull (after 1Password is ready)")
 fi
-if [[ -d "${WB_WORKSPACE_ROOT:-$HOME/Workspace}/coresearch" || -d "$HOME/coresearch" ]]; then
+if [[ -d "${WB_WORKSPACE_ROOT:-$HOME/Workspace}/coresearch/.git" ]]; then
   info "coresearch: cloned"
+else
+  todo+=("coresearch: just agents   (clones it and installs the agent instructions and skills)")
 fi
 
 if [[ "$HOSTCLASS" != "cluster" ]]; then
@@ -48,7 +50,8 @@ fi
 need_login=()
 command -v claude >/dev/null 2>&1 && ! grep -q '"oauthAccount"' "$HOME/.claude.json" 2>/dev/null && need_login+=("claude (run claude, then /login)")
 command -v codex >/dev/null 2>&1 && [[ ! -f "$HOME/.codex/auth.json" ]] && need_login+=("codex login")
-command -v pi >/dev/null 2>&1 && [[ ! -f "$HOME/.pi/agent/auth.json" ]] && need_login+=("pi (run pi, then /login)")
+command -v pi >/dev/null 2>&1 && ! grep -q '"' "$HOME/.pi/agent/auth.json" 2>/dev/null && need_login+=("pi (run pi, then /login)")  # {} before a login
+command -v agy >/dev/null 2>&1 && [[ ! -d "$HOME/.gemini/antigravity-cli/conversations" ]] && need_login+=("agy (run agy and sign in with Google)")
 [[ ${#need_login[@]} -gt 0 ]] && todo+=("agent logins: $(IFS=';'; echo "${need_login[*]}" | sed 's/;/; /g')")
 
 if [[ "$HOSTCLASS" == "cluster" ]]; then

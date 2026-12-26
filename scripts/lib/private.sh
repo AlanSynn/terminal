@@ -17,12 +17,13 @@ use_1password_agent() {
   return 0
 }
 
-# Run "$@" but give up after $1 seconds (macOS has no timeout(1) by default).
+# Run "$@" but give up after $1 seconds (macOS has no timeout(1) by default). The watcher's
+# sleep can outlive the call, so it must not hold the caller's output open.
 with_timeout() {
   local secs="$1" pid watcher rc
   shift
   "$@" & pid=$!
-  ( sleep "$secs"; kill "$pid" 2>/dev/null ) & watcher=$!
+  ( sleep "$secs"; kill "$pid" ) >/dev/null 2>&1 & watcher=$!
   wait "$pid"; rc=$?
   kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null
   return "$rc"

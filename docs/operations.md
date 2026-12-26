@@ -9,28 +9,33 @@ Every command a person or an agent runs, and what the setup does step by step. D
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/AlanSynn/terminal/main/get.sh)"
 ```
 
-`get.sh` installs the Xcode Command Line Tools on a fresh Mac if needed, clones (or fast-forwards a clean) checkout at
-`~/Workspace/terminal` and opens `install.sh`. Its first screen: **Enter** sets up everything, **p** previews, **c**
-picks the host class and action, **q** quits. Without a terminal it only previews. A cluster is set up from the laptop
-with `just cluster HOST`.
+`get.sh` installs the Xcode Command Line Tools on a fresh Mac (or `git` and `python3` with apt on Ubuntu) if needed,
+clones (or fast-forwards a clean) checkout at `~/Workspace/terminal`, retrying a failed clone, and opens `install.sh`.
+Its first screen: **Enter** sets up everything, **p** previews, **c** picks the host class and action, **q** quits.
+Without a terminal it only previews. A cluster is set up from the laptop with `just cluster HOST`.
 
-`bootstrap.sh` runs these steps; each is idempotent. A failed core step (1–6, 9, 12) stops the run. The desktop
-extras (Tailscale, Orca, login shell) do not: the run goes on, then lists each unfinished extra with its rerun command
-and exits non-zero.
+`bootstrap.sh` first checks what would make most steps fail: no connection to github.com stops a real run before
+anything changes; low disk space, an Intel Mac and a Mac account without administrator rights are named; Ubuntu asks
+for the sudo password once. Then it runs these steps; each is idempotent. A failed step does not stop the run: each
+later step checks what it needs itself, and the summary lists every unfinished step with its rerun command and exits
+1. Only two dependencies are hard: nothing runs without the workspace directories, and the dotfiles are skipped when
+the secrets migration failed (the managed `~/.zshenv` would replace one that may still export keys). Downloads retry:
+curl four times, a failed agent installer, `brew bundle` and `chezmoi apply` once more, apt waits up to ten minutes for
+the package lock that unattended upgrades hold on a fresh Ubuntu.
 
 | # | Step | laptop-mac | laptop-ubuntu | cluster |
 | --- | --- | --- | --- | --- |
 | 1 | workspace | `~/Workspace`, `~/.local/bin` | same | same |
-| 2 | packages | Homebrew + `packages/Brewfile` | `sudo apt` `packages/apt.txt` + pinned binaries | pinned binaries |
-| 3 | agent CLIs | missing ones at the pinned version | same | follows the pins (`--upgrade`) |
+| 2 | packages | Homebrew + `packages/Brewfile`; Intel Macs: pinned binaries + casks | `sudo apt` `packages/apt.txt` + pinned binaries | pinned binaries |
+| 3 | agent CLIs | missing ones at the pinned version (claude, codex, opencode, pi, agy) | same | follows the pins (`--upgrade`) |
 | 4 | 1Password | guided unlock (CLI integration + SSH agent) | same, when installed | – |
 | 5 | private layer | clone/fast-forward with GitHub auth | same | status of the pushed copy |
 | 6 | secrets | migrate plaintext exports, fill from 1Password | same | status of the pushed file |
 | 7 | Tailscale | start the app, log in, check the tailnet | install (apt repo), log in | – |
-| 8 | Orca app | pinned app if missing; seed captured settings before its first start | `.deb` | – |
+| 8 | Orca app | pinned app if missing, `orca` on PATH; seed captured settings before its first start | `.deb` | – |
 | 9 | dotfiles | `chezmoi init` + backup + `apply`; runs macOS preferences, agent layer, LaunchAgent | same (no macOS parts) | same |
 | 10 | Orca plugins and skills | starts Orca once, installs listed plugins | same | – |
-| 11 | login shell | – | `chsh` to zsh | – |
+| 11 | login shell | – | zsh (`sudo chsh`) | – |
 | 12 | doctor | tools as a new login shell sees them | same | same |
 
 With `--upgrade` (`just update`), and on every cluster run, an extra step before the dotfiles fast-forwards coresearch
@@ -39,8 +44,12 @@ and the private skill repos (see [agent-environment.md](agent-environment.md)).
 The closing summary lists what only a person can do (agent logins, a Tailscale browser login, approvals).
 
 Pinned binaries (from `packages/versions.json`, checksum-verified, into `~/.local/bin`): chezmoi, starship, uv/uvx,
-micromamba (+ `mamba` link), gh, just, fzf, rg. A stamp per tool in `~/.local/state/workstation-bootstrap/versions/`
-makes reruns skip unchanged ones.
+micromamba (+ `mamba` link), gh, just, fzf, rg, jq, git-lfs and Node.js LTS (in `~/.local/opt/node`, linked); for a Mac
+also tmux, Neovim and fd. Linux hosts always use them. A Mac uses them where Homebrew cannot serve: on an Intel Mac,
+because Homebrew has built no Intel bottles since September 2026 and every formula would compile from source (tmux alone
+for longer than 20 minutes), and on an account that cannot install Homebrew (not an administrator). There Homebrew
+installs only casks, and git comes from the Command Line Tools. One failed download leaves the others installed. A stamp
+per tool in `~/.local/state/workstation-bootstrap/versions/` makes reruns skip unchanged ones.
 
 Variables for automation (the menu needs none of them):
 
@@ -95,8 +104,9 @@ git commit -am "Move pinned tools to their newest releases"   # plus Lore traile
 ```
 
 `just bump` resolves the newest release from GitHub's `/releases/latest` redirect (no API, no token), records the
-digest from the project's own checksum file, and rewrites `packages/versions.json`. Agent CLI versions come from their
-vendors' version endpoints; tmux and Vim plugins from `git ls-remote`.
+digest from the project's own checksum file (or, where it has none, GitHub's record of the upload), and rewrites
+`packages/versions.json`. Agent CLI versions come from their vendors' version endpoints; tmux and Vim plugins from
+`git ls-remote`.
 
 ## Clusters
 
@@ -110,7 +120,8 @@ credential is placed on the shared host. `just private-push HOST` and `just secr
 ## Tailscale
 
 `just tailscale` installs it if needed (Ubuntu: official apt repository), starts it (macOS: the app; allow its VPN
-configuration once), logs in and checks the tailnet named in the private layer (`data.json` → `tailscale.tailnet`).
+configuration and system extension once), logs in and checks the tailnet named in the private layer (`data.json` →
+`tailscale.tailnet`).
 Login goes through the browser to the tailnet's identity provider (GitHub). To log in without the browser, put an auth
 key in 1Password and its reference in `data.json` → `tailscale.authkey_ref` (`op://...`); the key is passed as
 `--auth-key=file:` from a 0600 temp file. `tailscale.set` lists flags for `tailscale set`. `just tailscale-status` shows

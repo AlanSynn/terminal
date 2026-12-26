@@ -13,7 +13,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOSTCLASS="${1:-${WB_HOSTCLASS:-$(detect_hostclass)}}"
 info "doctor: $HOSTCLASS, $(detect_os)/$(detect_arch), repo $ROOT_DIR"
 
-tools=(git curl chezmoi just jq tmux rg fzf gh starship uv micromamba claude codex opencode pi)
+tools=(git curl chezmoi just jq tmux rg fzf gh starship uv micromamba claude codex opencode pi agy)
 case "$HOSTCLASS" in
   laptop-mac) tools+=(brew op tailscale orca) ;;
   laptop-ubuntu) tools+=(zsh tailscale orca-ide) ;;
@@ -34,12 +34,16 @@ while IFS=$'\t' read -r tool path; do
 done < <("${login_shell[@]}" "$probe" doctor "${tools[@]}" 2>/dev/null)
 [[ ${#missing[@]} -eq 0 ]] || warn "not found in a new login shell: ${missing[*]} (rerun 'just', or see the summary above)"
 
+load_homebrew_env || true  # the checks below run the tools from here
+PATH="$HOME/.local/bin:$PATH"
+
 if command -v chezmoi >/dev/null 2>&1 && [[ -f "$HOME/.config/chezmoi/chezmoi.toml" ]]; then
   n="$(chezmoi status --source "$ROOT_DIR" --exclude scripts,externals 2>/dev/null | wc -l | tr -d ' ')"
   [[ "$n" == "0" ]] && success "dotfiles: in sync with the repo" || warn "dotfiles: $n file(s) differ from the repo ('just drift' lists them)"
 fi
-if [[ "$HOSTCLASS" == "laptop-mac" ]] && load_homebrew_env; then
-  brew bundle check --file "$ROOT_DIR/packages/Brewfile" --no-upgrade >/dev/null 2>&1 \
+if [[ "$HOSTCLASS" == "laptop-mac" ]] && command -v brew >/dev/null 2>&1; then
+  HOMEBREW_BUNDLE_BREW_SKIP="$(brew_formulae_to_skip "$ROOT_DIR/packages/Brewfile")" \
+    brew bundle check --file "$ROOT_DIR/packages/Brewfile" --no-upgrade >/dev/null 2>&1 \
     && success "Brewfile: all essentials installed" || warn "Brewfile: some essentials missing (rerun 'just')"
 fi
 exit 0

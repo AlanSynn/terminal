@@ -102,4 +102,34 @@ grep -Fq 'plan rendered; no changes made' "$tmp_dir/get-b.txt"
 env "${get_env[@]}" WB_DIR="$tmp_dir/get-a/terminal" bash -c "$(cat "$ROOT_DIR/get.sh")" < /dev/null > "$tmp_dir/get-c.txt" 2>&1
 grep -Fq 'using the existing checkout' "$tmp_dir/get-c.txt"
 
+# A failed step does not stop the run: the later steps run, and the summary names each
+# unfinished step with its rerun command and exits 1. /bin/bash first, so a Mac runs it
+# with the stock bash 3.2 the one-liner uses.
+kg="$tmp_dir/keep-going"
+mkdir -p "$kg"
+(cd "$src" && git archive HEAD) | tar -xf - -C "$kg"
+printf '#!/usr/bin/env bash\necho "stub: packages fail"; exit 3\n' > "$kg/scripts/install-packages.sh"
+printf '#!/usr/bin/env bash\necho "stub: agent CLIs fail"; exit 1\n' > "$kg/scripts/install-agent-clis.sh"
+kg_rc=0
+PATH="/bin:$PATH" "$kg/bootstrap.sh" --dry-run > "$tmp_dir/keep-going.txt" 2>&1 || kg_rc=$?
+kg_fail() { echo "keep-going: $1" >&2; tail -25 "$tmp_dir/keep-going.txt" >&2; exit 1; }
+[[ "$kg_rc" == 1 ]] || kg_fail "expected exit 1, got $kg_rc"
+grep -Eq 'step [0-9]+ failed: packages ' "$tmp_dir/keep-going.txt" || kg_fail "packages failure not reported"
+grep -Eq 'step [0-9]+ start: chezmoi dotfiles' "$tmp_dir/keep-going.txt" || kg_fail "later steps did not run"
+grep -Eq 'step [0-9]+ complete: doctor' "$tmp_dir/keep-going.txt" || kg_fail "doctor did not run"
+grep -Fq '2 step(s) failed in this preview' "$tmp_dir/keep-going.txt" || kg_fail "summary count"
+grep -Fq 'packages: fix what its messages above say, then run: just' "$tmp_dir/keep-going.txt" || kg_fail "packages rerun"
+grep -Fq 'agent CLIs: fix what its messages above say, then run: just agent-clis' "$tmp_dir/keep-going.txt" || kg_fail "agent CLIs rerun"
+if grep -Fq 'bootstrap flow complete' "$tmp_dir/keep-going.txt"; then kg_fail "claimed completion"; fi
+
+# Intel Macs: Homebrew builds every formula from source there, so `brew bundle` skips them all;
+# Apple silicon skips nothing.
+intel_skip="$( . scripts/lib/os.sh; is_macos() { return 0; }; sysctl() { echo 0; }; brew_formulae_to_skip packages/Brewfile )"
+arm_skip="$( . scripts/lib/os.sh; is_macos() { return 0; }; sysctl() { echo 1; }; brew_formulae_to_skip packages/Brewfile )"
+[[ -z "$arm_skip" ]] || { echo "Apple silicon should skip no formula, got: $arm_skip" >&2; exit 1; }
+case " $intel_skip " in
+  *" chezmoi "*" tmux "*" node "*) ;;
+  *) echo "Intel skip list is incomplete: $intel_skip" >&2; exit 1 ;;
+esac
+
 echo '[OK] installer smoke checks passed'

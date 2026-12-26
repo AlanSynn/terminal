@@ -14,21 +14,21 @@ Shell, dotfiles, tools and AI agents on macOS, Ubuntu and rootless HPC clusters.
 ```
 
 Press <kbd>Enter</kbd> to set up everything for the detected machine, <kbd>p</kbd> to preview first, or
-<kbd>c</kbd> to choose another host class. A fresh Mac may ask to install the Command Line Tools; Ubuntu needs `git`
-and `python3`. Run the same line again at any time to update.
+<kbd>c</kbd> to choose another host class. A fresh Mac may ask to install the Command Line Tools; a fresh Ubuntu may
+need `sudo apt install curl` first. Run the same line again at any time to update.
 
 ## What you get
 
 | | macOS laptop | Ubuntu laptop | Cluster account |
 | :-- | :-- | :-- | :-- |
-| Packages | Homebrew essentials | apt + pinned binaries | pinned binaries, no root |
+| Packages | Homebrew essentials (Intel: pinned binaries) | apt + pinned binaries | pinned binaries, no root |
 | Shell | zsh | zsh | the site's bash |
 | Apps | 1Password · Tailscale · Ghostty · Orca | Tailscale · Orca | – |
 | Desktop settings | macOS preferences · Orca | Orca | – |
 
 Everywhere: chezmoi · just · gh · fzf · ripgrep · starship · uv · micromamba; git, tmux and Vim configured in
-Catppuccin Latte; Claude Code · Codex · opencode · pi with the [coresearch](https://github.com/AlanSynn/coresearch)
-harness. Repositories live in `~/Workspace`.
+Catppuccin Latte; Claude Code · Codex · opencode · pi · Antigravity (`agy`), which share one set of instructions and
+skills from [coresearch](https://github.com/AlanSynn/coresearch). Repositories live in `~/Workspace`.
 
 ## Day to day
 
@@ -55,7 +55,8 @@ just cluster HOST   # set up a cluster account over ssh
 - **Checked.** CI renders every host class into an empty home and scans for secrets on each push; container tests
   run the one-liner from scratch.
 - **Safe to rerun.** Steps converge, and dotfiles that would change are backed up first; if the backup fails,
-  nothing is applied.
+  nothing is applied. A failed step does not stop the others: downloads retry, and the closing summary names what is
+  unfinished with the command that finishes it.
 
 ## Public by design
 

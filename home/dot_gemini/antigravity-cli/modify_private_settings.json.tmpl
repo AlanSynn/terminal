@@ -1,0 +1,12 @@
+#!/bin/sh
+{{- /* ~/.gemini/antigravity-cli/settings.json is rewritten by agy itself (/config, /model,
+       trusted folders). Fill-only merge: see scripts/agents/merge_json.py and
+       .chezmoidata/agents.json; the workspace root joins the trusted folders. */}}
+{{- $ws := (index . "workspace_root") | default (joinPath .chezmoi.homeDir "Workspace") }}
+{{- $spec := dict "defaults" .agents.agy.defaults "union" (dict "trustedWorkspaces" (list $ws)) }}
+WB_MERGE_SPEC=$(cat <<'WB_SPEC_EOF'
+{{ $spec | toJson }}
+WB_SPEC_EOF
+)
+export WB_MERGE_SPEC
+exec python3 "{{ .chezmoi.workingTree }}/scripts/agents/merge_json.py"

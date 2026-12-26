@@ -98,7 +98,7 @@ workstation-bootstrap
 ---------------------
 This machine:  $HOSTCLASS ($(detect_os) $(detect_arch))
 Will set up:   $(summary)
-               agent CLIs (claude, codex, opencode, pi), ${extra}private layer, secrets,
+               agent CLIs (claude, codex, opencode, pi, agy), ${extra}private layer, secrets,
                dotfiles (shell, tmux, vim, git, ssh, agents), ~/Workspace
 Safety:        files that would change are backed up first; nothing secret is printed
 

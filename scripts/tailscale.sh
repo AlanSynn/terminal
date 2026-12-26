@@ -30,25 +30,40 @@ elif v: print(v)
 PY
 }
 
-ts() {
-  if command -v tailscale >/dev/null 2>&1; then tailscale "$@"
-  elif [[ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]]; then /Applications/Tailscale.app/Contents/MacOS/Tailscale "$@"
-  else return 127; fi
+# On a Mac the command is the app's own binary (/usr/local/bin/tailscale wraps it). Without a
+# terminal it opens the app's window and never returns, unless this says it is the command.
+export TAILSCALE_BE_CLI=1
+ts_bin() {
+  local app=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+  if is_macos && [[ -x "$app" ]]; then printf '%s\n' "$app"; else command -v tailscale; fi
 }
-sudo_ts() { if is_linux && [[ "$(id -u)" -ne 0 ]]; then sudo tailscale "$@"; else ts "$@"; fi; }
+sudo_ts() { if is_linux && [[ "$(id -u)" -ne 0 ]]; then sudo tailscale "$@"; else "$(ts_bin)" "$@"; fi; }
 
-state() {  # BackendState and tailnet name, tab-separated
-  ts status --json 2>/dev/null | python3 -c '
+# Sets ST (BackendState), TAILNET, MACHINE (its tailnet name) and IPS. Until macOS has allowed
+# the app's system extension the command can wait forever, so it gets 15 seconds, and its
+# output goes to a file because a process it leaves behind would keep a pipe open.
+read_state() {
+  local out
+  out="$(mktemp)"
+  with_timeout 15 "$(ts_bin)" status --json > "$out" 2>/dev/null || true
+  { IFS= read -r ST; IFS= read -r TAILNET; IFS= read -r MACHINE; IFS= read -r IPS; } < <(python3 - "$out" <<'PY'
 import json, sys
-try: s = json.load(sys.stdin)
-except Exception: print("NoState\t"); sys.exit()
-print("%s\t%s" % (s.get("BackendState", "NoState"), (s.get("CurrentTailnet") or {}).get("Name", "")))' || printf 'NoState\t\n'
+try: s = json.load(open(sys.argv[1]))
+except ValueError: s = {}
+me = s.get("Self") or {}
+print(s.get("BackendState") or "NoState")
+print((s.get("CurrentTailnet") or {}).get("Name", ""))
+print(me.get("DNSName", "").rstrip("."))
+print(" ".join(me.get("TailscaleIPs") or []))
+PY
+)
+  rm -f "$out"
 }
 
 tty_ok() { { : </dev/tty; } 2>/dev/null; }
 
 ensure_installed() {
-  ts version >/dev/null 2>&1 && return 0
+  [[ -n "$(ts_bin)" ]] && return 0
   if is_macos; then
     warn "Tailscale is not installed (it comes with packages/Brewfile: brew install --cask tailscale-app)"
     return 1
@@ -58,17 +73,17 @@ ensure_installed() {
     return 0
   fi
   info "installing Tailscale from its official apt repository (sudo)"
-  curl -fsSL https://tailscale.com/install.sh | sh
+  curl -fsSL --retry 4 --connect-timeout 30 https://tailscale.com/install.sh | sh
 }
 
 ensure_running() {  # macOS: the app owns the daemon; first start asks to allow its VPN
   is_macos || return 0
-  local s
-  s="$(state | cut -f1)"
-  [[ "$s" != "NoState" ]] && return 0
+  read_state
+  [[ "$ST" != "NoState" ]] && return 0
   open -ga Tailscale 2>/dev/null || open -a Tailscale 2>/dev/null || true
   for _ in 1 2 3; do
-    for _ in $(seq 1 10); do s="$(state | cut -f1)"; [[ "$s" != "NoState" ]] && return 0; sleep 1; done
+    local end=$((SECONDS + 20))
+    while [[ "$SECONDS" -lt "$end" ]]; do read_state; [[ "$ST" != "NoState" ]] && return 0; sleep 1; done
     tty_ok || break
     printf '\nTailscale is starting. If macOS asks, allow its VPN configuration (and the system\nextension in System Settings > General > Login Items & Extensions), then press Enter. [Enter/s=skip]: ' > /dev/tty
     local a; IFS= read -r a < /dev/tty || a=s
@@ -98,24 +113,24 @@ login() {
 }
 
 cmd_up() {
-  ensure_installed || return 0
+  ensure_installed || { error "Tailscale is not installed"; return 1; }
   is_dry_run && { info "would start Tailscale, log in and check the tailnet"; return 0; }
   ensure_running || { warn "Tailscale did not start; open the Tailscale app, then run 'just tailscale'"; return 0; }
-  local want st name
+  local want
   want="$(private_field tailnet)"
-  IFS=$'\t' read -r st name < <(state)
-  if [[ "$st" != "Running" ]]; then
+  read_state
+  if [[ "$ST" != "Running" ]]; then
     login || return 0
-    IFS=$'\t' read -r st name < <(state)
+    read_state
   fi
-  if [[ "$st" != "Running" ]]; then
-    warn "Tailscale is $st; finish the login, then run 'just tailscale'"
+  if [[ "$ST" != "Running" ]]; then
+    warn "Tailscale is $ST; finish the login, then run 'just tailscale'"
     return 0
   fi
-  if [[ -n "$want" && "$name" != "$want" && "${name%%.*}" != "$want" && "$name" != *"$want"* ]]; then
-    warn "logged in to tailnet '$name', expected '$want' (tailscale logout, then just tailscale)"
+  if [[ -n "$want" && "$TAILNET" != *"$want"* ]]; then
+    warn "logged in to tailnet '$TAILNET', expected '$want' (tailscale logout, then just tailscale)"
   else
-    success "on tailnet ${name:-?} as $(ts status --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
+    success "on tailnet ${TAILNET:-?} as $MACHINE"
   fi
   local -a sets=()
   local s
@@ -126,15 +141,10 @@ cmd_up() {
 }
 
 cmd_status() {
-  if ! ts version >/dev/null 2>&1; then info "Tailscale: not installed"; return 0; fi
-  local st name
-  IFS=$'\t' read -r st name < <(state)
-  info "Tailscale: $st${name:+, tailnet $name}"
-  [[ "$st" == "Running" ]] && ts status --json | python3 -c '
-import json, sys
-s = json.load(sys.stdin)["Self"]
-print("[INFO]   this machine: %s %s" % (s["DNSName"].rstrip("."), " ".join(s.get("TailscaleIPs", []))))'
-  return 0
+  [[ -n "$(ts_bin)" ]] || { info "Tailscale: not installed"; return 0; }
+  read_state
+  info "Tailscale: $ST${TAILNET:+, tailnet $TAILNET}"
+  [[ "$ST" != "Running" ]] || info "  this machine: $MACHINE $IPS"
 }
 
 case "${1:-status}" in

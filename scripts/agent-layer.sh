@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Agent layer reconciliation: coresearch instructions + skills for Claude Code, Codex, pi and
-# opencode, plus skills from private repos listed in the private layer
+# Agent layer reconciliation: coresearch instructions + skills for Claude Code, Codex, pi,
+# opencode and Antigravity (agy), plus skills from private repos listed in the private layer
 # (~/.config/terminal-private/data.json, see scripts/lib/private.sh). Safe to re-run
 # (`just agents`); chezmoi runs it after `chezmoi apply` whenever coresearch, the private
 # repos or the private layer change.
@@ -16,8 +16,8 @@
 #   that repo (the entry's install_hint) and is reported, not run.
 # - Runs `coresearch.py host install` without --replace with a Python >= 3.10 (system
 #   python3, else `uv run --python 3.12`), then `host check`.
-# Exit status is 0 unless coresearch reports an error; missing optional pieces are
-# reported as WARN so a fresh machine can finish them after logging in.
+# Exit status is 0 unless coresearch cannot be cloned or reports an error; missing optional
+# pieces (private repos, logins) are reported as WARN so a fresh machine can finish them later.
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -97,11 +97,20 @@ fi
 
 info "agent layer: hostclass=$HOSTCLASS workspace=$WORKSPACE"
 
+# coresearch is the core of the agent layer: a clone that fails after three tries fails the
+# run, so chezmoi runs this script again on the next apply instead of recording it as done.
 if [[ ! -d "$core/.git" ]]; then
+  if [[ -n "$(ls -A "$core" 2>/dev/null)" ]]; then
+    error "$core exists but is not a clone of coresearch; move it away, then rerun 'just agents'"
+    exit 1
+  fi
   info "cloning coresearch into $core"
   run mkdir -p "$WORKSPACE"
-  run git clone https://github.com/AlanSynn/coresearch.git "$core" \
-    || { warn "coresearch clone failed; rerun 'just agents' when the network works"; exit 0; }
+  for attempt in 1 2 3; do
+    run git clone --quiet https://github.com/AlanSynn/coresearch.git "$core" && break
+    [[ "$attempt" == 3 ]] && { error "coresearch clone failed three times; rerun 'just agents' when the network works"; exit 1; }
+    sleep $((attempt * 5))
+  done
 fi
 
 # Private repos: names and URLs come from the private layer, never from this public repo.
